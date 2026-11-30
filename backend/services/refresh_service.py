@@ -34,7 +34,10 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from backend.services.fdb_gateway import FdbGateway
+from backend.services.fdb_gateway import (
+    FdbGateway,
+    resolve_financial_database_url,
+)
 from backend.services.price_service import PriceService
 from backend.services.sec_health import SecHealth, check_sec_availability
 
@@ -293,8 +296,8 @@ class RefreshService:
         metrics=None,
     ):
         self.config = config or load_refresh_config()
-        self._gateway = gateway or FdbGateway(database_url)
-        self._db_url = database_url
+        self._db_url = resolve_financial_database_url(database_url)
+        self._gateway = gateway or FdbGateway(self._db_url)
         self._fdb_repo_path = fdb_repo_path or os.environ.get(
             "FINANCIAL_DATABASE_REPO_PATH", DEFAULT_FDB_REPO
         )
@@ -682,8 +685,10 @@ class RefreshService:
         cmd = [python, "-m", "financial_database.cli", "sec", "sync", cik]
         env = dict(os.environ)
         env["SEC_USER_AGENT"] = user_agent
-        if self._db_url:
-            env["DATABASE_URL"] = self._db_url
+        # Financial-DataBase's CLI reads DATABASE_URL. Always pass the same
+        # URL as the read-only FdbGateway, rather than inheriting Value
+        # Investing's DATABASE_URL for its separate database.
+        env["DATABASE_URL"] = self._db_url
         env.setdefault("DATA_RAW_DIR", os.path.join(repo, "data", "raw"))
 
         try:

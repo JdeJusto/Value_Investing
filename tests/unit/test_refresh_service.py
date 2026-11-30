@@ -12,12 +12,11 @@ and a fake price service for PriceService, so no DB or network is needed.
 from __future__ import annotations
 
 import datetime as dt
-import os
+from types import SimpleNamespace
 
 from backend.services.refresh_service import (
     DEFAULT_FRESHNESS_MAX_AGE_HOURS,
     DEFAULT_REFRESH_WORKERS,
-    FdbGateway,
     RefreshConfig,
     RefreshService,
     load_refresh_config,
@@ -433,15 +432,28 @@ def test_prices_come_from_price_service_never_the_gateway():
     assert price.calls == [["AAPL", "MSFT"]]
 
 
-def test_database_url_default_matches_repository():
-    # The refresh gateway defaults to the same Financial-DataBase URL as the
-    # FinancialDatabaseRepository so the two always talk to the same DB.
-    repo = FdbGateway()
-    assert "financial_database" in repo.database_url
-    assert (
-        os.environ.get("FINANCIAL_DATABASE_URL", "financial_database")
-        in repo.database_url
-    )
+def test_refresh_subprocess_uses_the_fdb_url_not_value_investing_url(
+    monkeypatch, tmp_path
+):
+    fdb_url = "postgresql://fdb-user:secret@fdb-host/financial_database"
+    value_investing_url = "postgresql+asyncpg://vi-user:secret@vi-host/value_investing"
+    monkeypatch.setenv("FINANCIAL_DATABASE_URL", fdb_url)
+    monkeypatch.setenv("DATABASE_URL", value_investing_url)
+    monkeypatch.setenv("SEC_USER_AGENT", "ValueInvestingTest test@example.com")
+    captured = {}
+
+    def fake_run(cmd, **kwargs):
+        captured["cmd"] = cmd
+        captured["env"] = kwargs["env"]
+        return SimpleNamespace(returncode=0, stderr="", stdout="")
+
+    monkeypatch.setattr("backend.services.refresh_service.subprocess.run", fake_run)
+    service = RefreshService(fdb_repo_path=str(tmp_path))
+
+    assert service._gateway.database_url == fdb_url
+    assert service._run_fdb_cli("0000320193") is True
+    assert captured["env"]["DATABASE_URL"] == fdb_url
+    assert captured["env"]["SEC_USER_AGENT"] == "ValueInvestingTest test@example.com"
 
 
 # ----------------------------------------------------------------------

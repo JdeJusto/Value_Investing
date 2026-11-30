@@ -14,6 +14,18 @@ import os
 # Same logger name as before the split, so log routing is unchanged.
 logger = logging.getLogger("backend.refresh_service")
 
+DEFAULT_FINANCIAL_DATABASE_URL = (
+    "postgresql://financial:test@localhost:5432/financial_database"
+)
+
+
+def resolve_financial_database_url(database_url: str | None = None) -> str:
+    """Return the single URL used by the FDB reader and sync subprocess."""
+    configured_url = (
+        database_url or os.environ.get("FINANCIAL_DATABASE_URL", "")
+    ).strip()
+    return configured_url or DEFAULT_FINANCIAL_DATABASE_URL
+
 
 class FdbGateway:
     """Read-only access to Financial-DataBase (companies, freshness).
@@ -23,13 +35,7 @@ class FdbGateway:
     """
 
     def __init__(self, database_url: str | None = None):
-        if database_url is None:
-            database_url = os.environ.get(
-                "FINANCIAL_DATABASE_URL",
-                # Local development default; override with the env var.
-                "postgresql://financial:test@localhost:5432/financial_database",
-            )
-        self.database_url = database_url
+        self.database_url = resolve_financial_database_url(database_url)
         self._conn = None
 
     # ------------------------------------------------------------------
