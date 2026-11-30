@@ -2,7 +2,17 @@
 
 ### Fixed (pending next release)
 
-## [0.37.2] - 2026-11-30
+## [0.37.3] - 2026-11-30
+
+### Fixed
+- **Real-database verification**: all 6 `tests/integration` tests pass against a
+  live Financial-DataBase (8,023 companies), confirming PIT reads serve the
+  original 10-K value (not a later restatement), S&P 500 membership follows
+  additions/removals, and balance-sheet share counts flow through to Graham
+  valuation. FX conversion now applies to every monetary field (not just the 8
+  core fields) and incomplete debt totals are marked unknown instead of
+  fabricating a total.
+
 
 ### Fixed
 - **Daily workflow baseline protection**: `daily_state.json` is no longer
