@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
 from enum import Enum
+from math import isfinite
 from typing import Any
 
 from backend.domain.entities.financials import (
@@ -137,6 +138,21 @@ class NormalizedFinancials:
     is_complete: bool = False
     data_source_priority: int = 0
     derived_metrics: list[str] = field(default_factory=list)
+
+    @property
+    def split_adjusted_shares(self) -> float | None:
+        """Return shares restated to the current post-split basis."""
+        shares = self.shares_outstanding
+        factor = self.split_adjustment_factor
+        if shares is None or factor is None:
+            return None
+        shares_value = float(shares)
+        factor_value = float(factor)
+        if not isfinite(shares_value) or shares_value <= 0:
+            return None
+        if not isfinite(factor_value) or factor_value <= 0:
+            factor_value = 1.0
+        return shares_value * factor_value
 
     # ------------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:

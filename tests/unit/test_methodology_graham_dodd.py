@@ -76,6 +76,23 @@ def test_rule_1_nwc_negative_nwc():
     assert "graham_dodd.rule_1_nwc" not in result.passed_rules
 
 
+def test_rule_1_nwc_uses_split_adjusted_shares():
+    row = NormalizedFinancials(
+        ticker="T",
+        fiscal_year=2025,
+        current_assets=200.0,
+        current_liabilities=0.0,
+        shares_outstanding=100,
+        split_adjustment_factor=4.0,
+    )
+
+    result = GrahamDoddMethodology()._rule_1_nwc([row], price=1.0)
+
+    # Adjusted shares are 400, so 2/3 of NWC/share is below $1; using the raw
+    # count would incorrectly pass the rule.
+    assert result.passed is False
+
+
 # ----------------------------------------------------------------------
 # Rule 2 — Fixed-charge coverage
 # ----------------------------------------------------------------------

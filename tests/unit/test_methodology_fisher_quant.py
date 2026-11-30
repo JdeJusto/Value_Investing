@@ -477,6 +477,17 @@ def test_rule_4_split_adjustment_turns_apparent_dilution_into_pass():
     )
 
 
+def test_rule_4_adjusts_current_and_historical_share_counts():
+    rows = _healthy_rows(100, 200, past_split_factor=4.0)
+    latest = max(rows, key=lambda row: row.fiscal_year)
+    latest.split_adjustment_factor = 4.0
+
+    result = _evaluate(rows)
+
+    assert _status(result, R4) == "FAIL"
+    assert result.metrics["share_change_10y"] == pytest.approx(1.0)
+
+
 def test_rule_4_split_adjustment_watch_from_fail():
     """A mild split (1.25x) turns an apparent +30% 'dilution' into +4% WATCH."""
     rows = _healthy_rows(10_000_000_000, 13_000_000_000, past_split_factor=1.25)

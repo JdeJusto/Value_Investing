@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Fixed
+- **Split-adjusted per-share methodology inputs**: Graham, Lynch, Graham-Dodd
+  and Fisher now use one normalized post-split share count; Graham's earnings
+  growth and P/E use per-year EPS rather than aggregate net income divided by
+  today's raw share count.
 - **Capital ratios with distress/missing inputs**: ROE, P/B, D/E, ROIC and
   CROIC now abstain on non-positive equity/capital or unreported debt instead
   of presenting sign-inverted or fabricated values; negative equity also

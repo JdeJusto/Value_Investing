@@ -486,36 +486,31 @@ class FisherQuantitativeSubsetMethodology(Methodology):
 
     def _rule_4(self, rows) -> tuple:
         latest = rows[0]
-        current = latest.shares_outstanding
+        current = latest.split_adjusted_shares
         if current is None:
-            return ("INSUFFICIENT_DATA", "current shares outstanding missing")
+            return (
+                "INSUFFICIENT_DATA",
+                "current split-adjusted shares outstanding missing",
+            )
         target = latest.fiscal_year - _DILUTION_YEARS
         past_row = next(
             (
                 r
                 for r in rows
-                if r.fiscal_year == target and r.shares_outstanding is not None
+                if r.fiscal_year == target and r.split_adjusted_shares is not None
             ),
             None,
         )
-        if past_row is None or not past_row.shares_outstanding:
+        if past_row is None or past_row.split_adjusted_shares is None:
             return (
                 "INSUFFICIENT_DATA",
                 f"no shares outstanding {_DILUTION_YEARS} years ago (fiscal {target})",
             )
-        # Restate the 10y-ago count on today's post-split basis: a 4:1 split
-        # after that year means each as-reported share is 4 shares now. The
-        # factor comes from the XBRL split-ratio facts on the row (data, not
-        # prices), so the methodology stays hermetic. 1.0 when unknown.
-        past_raw = float(past_row.shares_outstanding)
-        factor = past_row.split_adjustment_factor
-        factor = 1.0 if not factor or factor <= 0 else float(factor)
-        past = past_raw * factor
+        past = past_row.split_adjusted_shares
         if current <= past:
-            note = ", split-adjusted" if factor != 1.0 else ""
             return (
                 "PASS",
-                f"shares {int(past)} -> {current} (no dilution{note})",
+                f"shares {int(past)} -> {int(current)} (no dilution, split-adjusted)",
             )
         change = (float(current) - past) / past
         if change <= _DILUTION_WATCH:
@@ -572,22 +567,25 @@ class FisherQuantitativeSubsetMethodology(Methodology):
             if row.gross_profit is not None and row.revenue
         ][:_MARGIN_YEARS]
         gm_sd = statistics.stdev(gm_values) if len(gm_values) >= 5 else None
-        current = latest.shares_outstanding
+        current = latest.split_adjusted_shares
         target = (latest.fiscal_year or 0) - _DILUTION_YEARS
         past_row = next(
             (
                 r
                 for r in rows
-                if r.fiscal_year == target and r.shares_outstanding is not None
+                if r.fiscal_year == target and r.split_adjusted_shares is not None
             ),
             None,
         )
         share_change = None
-        if current is not None and past_row is not None and past_row.shares_outstanding:
-            factor = past_row.split_adjustment_factor
-            factor = 1.0 if not factor or factor <= 0 else float(factor)
-            past_adjusted = float(past_row.shares_outstanding) * factor
-            share_change = (float(current) - past_adjusted) / past_adjusted
+        if (
+            current is not None
+            and past_row is not None
+            and past_row.split_adjusted_shares is not None
+        ):
+            past_adjusted = past_row.split_adjusted_shares
+            if past_adjusted > 0:
+                share_change = (current - past_adjusted) / past_adjusted
         metrics = {
             "rnd_ratio": rnd_ratio,
             "rnd_thresholds": {

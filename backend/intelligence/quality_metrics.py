@@ -316,8 +316,8 @@ def compute_quality_metrics(
         ),
         "roe_mean": _mean_present(roes),
         "book_value_per_share": (
-            equity / last.shares_outstanding
-            if equity is not None and last.shares_outstanding
+            equity / last.split_adjusted_shares
+            if equity is not None and last.split_adjusted_shares is not None
             else None
         ),
         "owner_earnings": owner_earnings(last),

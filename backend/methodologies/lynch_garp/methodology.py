@@ -420,9 +420,10 @@ class LynchGARPMethodology(Methodology):
 
     @staticmethod
     def _eps(row: NormalizedFinancials) -> float | None:
-        if row is None or row.net_income is None or (row.shares_outstanding or 0) <= 0:
+        shares = row.split_adjusted_shares if row is not None else None
+        if row is None or row.net_income is None or shares is None:
             return None
-        return row.net_income / row.shares_outstanding
+        return row.net_income / shares
 
     # ------------------------------------------------------------------
     # categorization (One Up on Wall Street, ch. 6)
@@ -438,12 +439,9 @@ class LynchGARPMethodology(Methodology):
                     return float(value)
             except Exception:  # noqa: BLE001, S110 — no market cap is not an error
                 pass
-        if (
-            price is not None
-            and latest is not None
-            and (latest.shares_outstanding or 0) > 0
-        ):
-            return float(price) * float(latest.shares_outstanding)
+        shares = latest.split_adjusted_shares if latest is not None else None
+        if price is not None and shares is not None:
+            return float(price) * shares
         return None
 
     @staticmethod
@@ -978,7 +976,16 @@ class LynchGARPMethodology(Methodology):
                 _PEG_PASS,
                 f"P/E {pe:.1f} is not meaningful (loss or extreme)",
             )
-        yield_ = (dividends / latest.shares_outstanding) / price
+        shares = latest.split_adjusted_shares
+        if shares is None:
+            return RuleOutcome(
+                RULE_5_DIVIDEND_ADJUSTED_PEG.id,
+                _INSUFFICIENT,
+                None,
+                _PEG_PASS,
+                "no split-adjusted share count for the dividend yield",
+            )
+        yield_ = (dividends / shares) / price
         pegy = (pe / (growth * 100.0)) / (1.0 + yield_)
         detail = f"PEGY {pegy:.2f} (dividend yield {yield_:.2%})"
         if pegy <= _PEG_PASS:

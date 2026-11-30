@@ -214,12 +214,13 @@ class GrahamDoddMethodology(Methodology):
             return _legacy(rule_id, None, "no price")
         if latest.current_assets is None or latest.current_liabilities is None:
             return _legacy(rule_id, None, "no current assets/liabilities")
-        if latest.shares_outstanding is None or latest.shares_outstanding <= 0:
+        shares = latest.split_adjusted_shares
+        if shares is None:
             return _legacy(rule_id, None, "no shares outstanding")
         nwc = latest.current_assets - latest.current_liabilities
         if nwc <= 0:
             return _legacy(rule_id, None, "negative NWC — cannot evaluate", value=nwc)
-        nwc_per_share = nwc / latest.shares_outstanding
+        nwc_per_share = nwc / shares
         threshold = self._NWC_PRICE_RATIO * nwc_per_share
         if price < threshold:
             return _legacy(

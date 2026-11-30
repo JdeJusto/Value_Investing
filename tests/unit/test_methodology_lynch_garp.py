@@ -83,6 +83,14 @@ def _backbone(growth=0.25, n=10, debt=400_000_000.0, dividends=20_000_000.0):
     )
 
 
+def test_eps_and_market_cap_fallback_use_split_adjusted_shares():
+    row = _row(2025, 100_000_000.0, shares=100_000_000)
+    row.split_adjustment_factor = 4.0
+
+    assert LynchGARPMethodology._eps(row) == pytest.approx(0.25)
+    assert LynchGARPMethodology._market_cap("T", _Price(None), row, 10.0) == 4e9
+
+
 def _price_for(rows, pe):
     latest = max(rows, key=lambda r: r.fiscal_year)
     eps = latest.net_income / latest.shares_outstanding

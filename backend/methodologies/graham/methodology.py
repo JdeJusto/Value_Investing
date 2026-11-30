@@ -386,8 +386,16 @@ class GrahamMethodology(Methodology):
                 _MIN_EARNINGS_GROWTH,
                 "needs 10 fiscal years",
             )
-        recent = [r for r in rows[:3] if r.net_income is not None]
-        base = [r for r in rows[-3:] if r.net_income is not None]
+        recent = [
+            r
+            for r in rows[:3]
+            if r.net_income is not None and r.split_adjusted_shares is not None
+        ]
+        base = [
+            r
+            for r in rows[-3:]
+            if r.net_income is not None and r.split_adjusted_shares is not None
+        ]
         if len(recent) < 3 or len(base) < 3:
             return CriterionResult(
                 "graham.criterion_5_earnings_growth",
@@ -396,8 +404,8 @@ class GrahamMethodology(Methodology):
                 _MIN_EARNINGS_GROWTH,
                 "not enough earnings data",
             )
-        recent_avg = sum(r.net_income for r in recent) / 3.0
-        base_avg = sum(r.net_income for r in base) / 3.0
+        recent_avg = sum(r.net_income / r.split_adjusted_shares for r in recent) / 3.0
+        base_avg = sum(r.net_income / r.split_adjusted_shares for r in base) / 3.0
         if base_avg <= 0:
             return CriterionResult(
                 "graham.criterion_5_earnings_growth",
@@ -421,7 +429,11 @@ class GrahamMethodology(Methodology):
             return CriterionResult(
                 "graham.criterion_6_pe", None, None, _MAX_PE, "no live price available"
             )
-        recent = [r for r in rows[:3] if r.net_income is not None]
+        recent = [
+            r
+            for r in rows[:3]
+            if r.net_income is not None and r.split_adjusted_shares is not None
+        ]
         if len(recent) < 3:
             return CriterionResult(
                 "graham.criterion_6_pe",
@@ -430,8 +442,8 @@ class GrahamMethodology(Methodology):
                 _MAX_PE,
                 "needs 3 years of earnings",
             )
-        avg_earnings = sum(r.net_income for r in recent) / 3.0
-        if avg_earnings <= 0:
+        avg_eps = sum(r.net_income / r.split_adjusted_shares for r in recent) / 3.0
+        if avg_eps <= 0:
             return CriterionResult(
                 "graham.criterion_6_pe",
                 False,
@@ -439,13 +451,7 @@ class GrahamMethodology(Methodology):
                 _MAX_PE,
                 "average earnings are not positive",
             )
-        shares = rows[0].shares_outstanding or 0
-        if shares <= 0:
-            return CriterionResult(
-                "graham.criterion_6_pe", None, None, _MAX_PE, "no share count"
-            )
-        eps = avg_earnings / shares
-        pe = price / eps
+        pe = price / avg_eps
         if not is_meaningful_pe(pe):
             return CriterionResult(
                 "graham.criterion_6_pe",
@@ -480,8 +486,8 @@ class GrahamMethodology(Methodology):
             return CriterionResult(
                 "graham.criterion_7_pbv", None, None, _MAX_PBV, "no equity data"
             )
-        shares = latest.shares_outstanding or 0
-        if shares <= 0:
+        shares = latest.split_adjusted_shares
+        if shares is None:
             return CriterionResult(
                 "graham.criterion_7_pbv", None, None, _MAX_PBV, "no share count"
             )

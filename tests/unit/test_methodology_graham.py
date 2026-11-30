@@ -237,6 +237,24 @@ def test_criterion_7_pbv_insufficient_without_a_price():
     assert result.metrics["criterion_7_pbv"] is None
 
 
+def test_pe_and_pbv_use_split_adjusted_share_counts():
+    rows = _rows("graham_pass.json")
+    methodology = GrahamMethodology()
+    pe_before = methodology._criterion_6_pe(rows, 100.0).value
+    pbv_before = methodology._criterion_7_pbv(rows, 100.0).value
+    assert pe_before is not None
+    assert pbv_before is not None
+
+    for row in rows:
+        row.split_adjustment_factor = 4.0
+
+    pe_after = methodology._criterion_6_pe(rows, 100.0).value
+    pbv_after = methodology._criterion_7_pbv(rows, 100.0).value
+
+    assert pe_after == pytest.approx(pe_before * 4.0)
+    assert pbv_after == pytest.approx(pbv_before * 4.0)
+
+
 # ----------------------------------------------------------------------
 # criterion 8 — combined 22.5 test
 # ----------------------------------------------------------------------

@@ -44,6 +44,27 @@ def test_to_dict_serializes_source_and_date():
     assert data["ticker"] == "MSFT"
 
 
+def test_split_adjusted_shares_applies_the_row_split_factor():
+    record = NormalizedFinancials(
+        ticker="T",
+        fiscal_year=2025,
+        shares_outstanding=100,
+        split_adjustment_factor=4.0,
+    )
+    assert record.split_adjusted_shares == 400.0
+
+
+@pytest.mark.parametrize("factor", [0.0, -2.0, float("nan")])
+def test_split_adjusted_shares_treats_invalid_factor_as_as_reported(factor):
+    record = NormalizedFinancials(
+        ticker="T",
+        fiscal_year=2025,
+        shares_outstanding=100,
+        split_adjustment_factor=factor,
+    )
+    assert record.split_adjusted_shares == 100.0
+
+
 def test_from_dict_ignores_unknown_keys():
     record = NormalizedFinancials.from_dict(
         {"ticker": "GOOGL", "fiscal_year": 2023, "revenue": 307.4, "bogus": "x"}
