@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed (pending next release)
+
+## [0.37.0] - 2026-11-30
+
 ### Fixed
 - **Strategy backtest integrity**: require real annual prices, pair each FY
   analysis with the following year's return, and preserve/report portfolio
