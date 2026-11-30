@@ -51,6 +51,53 @@ FIELDS_OF_INTEREST = (
     "cash",
 )
 
+_CORE_USD_FIELDS = (
+    "revenue",
+    "net_income",
+    "operating_income",
+    "gross_profit",
+    "total_assets",
+    "total_liabilities",
+    "stockholders_equity",
+)
+
+_MONETARY_FIELDS = (
+    "revenue",
+    "cogs",
+    "gross_profit",
+    "operating_income",
+    "ebit",
+    "ebitda",
+    "net_income",
+    "interest_expense",
+    "tax_provision",
+    "pretax_income",
+    "operating_expense",
+    "research_development",
+    "sga",
+    "non_operating_income_expense",
+    "total_assets",
+    "total_liabilities",
+    "total_debt",
+    "long_term_debt",
+    "inventory",
+    "cash_and_equivalents",
+    "net_ppe",
+    "current_assets",
+    "current_liabilities",
+    "working_capital",
+    "retained_earnings",
+    "stockholders_equity",
+    "operating_cash_flow",
+    "capital_expenditure",
+    "free_cash_flow",
+    "depreciation_amortization",
+    "dividends_paid",
+    "preferred_dividends",
+    "repurchase_of_stock",
+    "working_capital_change",
+)
+
 
 class FinancialDatabaseRepository(
     FactsMixin,
@@ -574,51 +621,48 @@ class FinancialDatabaseRepository(
             return row
         updates = {}
         currency = str(core.get("currency") or "USD").upper()
-        for field in (
-            "revenue",
-            "net_income",
-            "operating_income",
-            "gross_profit",
-            "total_assets",
-            "total_liabilities",
-            "stockholders_equity",
-        ):
-            # FDB 0.3.0: the USD column is the primary source. For a non-USD
-            # filing with no FX rate, clear the field instead of leaving the
-            # original-currency value; mixing currencies would be worse than
-            # an explicit None. USD rows can keep their original value.
-            value = core.get(f"{field}_usd")
-            if value is not None:
-                updates[field] = float(value)
-            elif currency != "USD":
-                updates[field] = None
-        cash = core.get("cash_usd")
-        if cash is not None:
-            updates["cash_and_equivalents"] = float(cash)
-        elif currency != "USD":
-            updates["cash_and_equivalents"] = None
-        # Cash-flow, capex and debt are not in core_financials. For a non-USD
-        # filer, convert them with the same period FX implied by revenue_usd /
-        # revenue so FCF yield, D/E and DCF compare USD with USD. The ratio is
-        # derived from already-converted core data (no FX schema dependency).
         fx = None
         if currency != "USD":
             raw_revenue = getattr(row, "revenue", None)
             usd_revenue = core.get("revenue_usd")
-            if raw_revenue and usd_revenue:
+            if raw_revenue not in (None, 0) and usd_revenue not in (None, 0):
                 try:
                     fx = float(usd_revenue) / float(raw_revenue)
                 except (TypeError, ValueError, ZeroDivisionError):
                     fx = None
-        if fx is not None:
-            for field in (
-                "operating_cash_flow",
-                "capital_expenditure",
-                "total_debt",
-            ):
-                value = getattr(row, field, None)
-                if value is not None:
-                    updates[field] = float(value) * fx
+
+        def convert_local_amount(value):
+            if value is None or fx is None:
+                return None
+            return float(value) * fx
+
+        # FDB's explicit USD columns take precedence. If one is absent, use
+        # the period FX implied by converted revenue when available; otherwise
+        # clear the local-currency value rather than letting downstream ratios
+        # mix currencies.
+        for field in _CORE_USD_FIELDS:
+            value = core.get(f"{field}_usd")
+            if value is not None:
+                updates[field] = float(value)
+            elif currency != "USD":
+                updates[field] = convert_local_amount(getattr(row, field, None))
+
+        cash_usd = core.get("cash_usd")
+        if cash_usd is not None:
+            updates["cash_and_equivalents"] = float(cash_usd)
+        elif currency != "USD":
+            updates["cash_and_equivalents"] = convert_local_amount(
+                getattr(row, "cash_and_equivalents", None)
+            )
+
+        if currency != "USD":
+            for field in _MONETARY_FIELDS:
+                if field in _CORE_USD_FIELDS or field == "cash_and_equivalents":
+                    continue
+                updates[field] = convert_local_amount(getattr(row, field, None))
+
+            # Prefer the cash-flow identity when both components are present;
+            # it keeps the converted FCF consistent with the displayed inputs.
             if (
                 updates.get("operating_cash_flow") is not None
                 and updates.get("capital_expenditure") is not None
@@ -626,16 +670,14 @@ class FinancialDatabaseRepository(
                 updates["free_cash_flow"] = (
                     updates["operating_cash_flow"] - updates["capital_expenditure"]
                 )
-            elif getattr(row, "free_cash_flow", None) is not None:
-                updates["free_cash_flow"] = float(row.free_cash_flow) * fx
-            raw_revenue = getattr(row, "revenue", None)
-            raw_cogs = getattr(row, "cogs", None)
+
             if (
                 updates.get("gross_profit") is None
-                and raw_revenue is not None
-                and raw_cogs is not None
+                and updates.get("revenue") is not None
+                and updates.get("cogs") is not None
             ):
-                updates["gross_profit"] = (float(raw_revenue) - float(raw_cogs)) * fx
+                updates["gross_profit"] = updates["revenue"] - updates["cogs"]
+
         if (
             updates.get("total_liabilities") is None
             and updates.get("total_assets") is not None

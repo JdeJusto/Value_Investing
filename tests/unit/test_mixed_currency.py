@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from backend.domain.value_objects.financials_normalized import NormalizedFinancials
 from backend.methodologies.base import Verdict
 from backend.methodologies.common.company_type import company_flags
@@ -68,14 +70,95 @@ def test_merge_core_row_prefers_usd_columns():
 
 
 def test_merge_core_row_clears_missing_non_usd_conversion():
-    row = _row(currency="EUR", revenue=100.0)
+    row = _row(
+        currency="EUR",
+        revenue=100.0,
+        cogs=60.0,
+        interest_expense=5.0,
+        operating_cash_flow=12.0,
+    )
     core = {"currency": "EUR", "revenue": 100.0, "revenue_usd": None}
 
     merged = FinancialDatabaseRepository._merge_core_row(row, core)
 
-    # Do not leave the original EUR value in a field the analysis reads as USD.
+    # Do not leave local-currency values in fields the analysis reads as USD.
     assert merged.revenue is None
+    assert merged.cogs is None
+    assert merged.interest_expense is None
+    assert merged.operating_cash_flow is None
     assert merged.currency == "EUR"
+
+
+def test_merge_core_row_converts_non_core_monetary_fields_with_period_fx():
+    row = _row(
+        currency="EUR",
+        revenue=100.0,
+        cogs=60.0,
+        gross_profit=40.0,
+        operating_income=20.0,
+        ebit=18.0,
+        ebitda=25.0,
+        net_income=12.0,
+        interest_expense=5.0,
+        tax_provision=3.0,
+        pretax_income=15.0,
+        operating_expense=8.0,
+        research_development=2.0,
+        sga=4.0,
+        non_operating_income_expense=1.0,
+        total_assets=1000.0,
+        total_liabilities=500.0,
+        total_debt=100.0,
+        long_term_debt=80.0,
+        inventory=25.0,
+        cash_and_equivalents=50.0,
+        net_ppe=200.0,
+        current_assets=300.0,
+        current_liabilities=100.0,
+        working_capital=200.0,
+        retained_earnings=400.0,
+        stockholders_equity=500.0,
+        operating_cash_flow=150.0,
+        capital_expenditure=20.0,
+        free_cash_flow=130.0,
+        depreciation_amortization=30.0,
+        dividends_paid=10.0,
+        preferred_dividends=1.0,
+        repurchase_of_stock=5.0,
+        working_capital_change=4.0,
+    )
+    core = {
+        "currency": "EUR",
+        "revenue_usd": 120.0,
+        "net_income_usd": 15.0,
+        "operating_income_usd": 24.0,
+        "gross_profit_usd": None,
+        "total_assets_usd": 1200.0,
+        "total_liabilities_usd": 600.0,
+        "stockholders_equity_usd": 600.0,
+        "cash_usd": 60.0,
+    }
+
+    merged = FinancialDatabaseRepository._merge_core_row(row, core)
+
+    # Core USD values take precedence over the derived period rate.
+    assert merged.revenue == 120.0
+    assert merged.net_income == 15.0
+    assert merged.total_assets == 1200.0
+    assert merged.cash_and_equivalents == 60.0
+    # Fields not materialized as core USD columns use revenue-implied FX.
+    assert merged.cogs == 72.0
+    assert merged.gross_profit == 48.0
+    assert merged.interest_expense == 6.0
+    assert merged.tax_provision == pytest.approx(3.6)
+    assert merged.pretax_income == pytest.approx(18.0)
+    assert merged.research_development == pytest.approx(2.4)
+    assert merged.inventory == pytest.approx(30.0)
+    assert merged.total_debt == pytest.approx(120.0)
+    assert merged.depreciation_amortization == pytest.approx(36.0)
+    assert merged.dividends_paid == pytest.approx(12.0)
+    assert merged.working_capital_change == pytest.approx(4.8)
+    assert merged.free_cash_flow == pytest.approx(156.0)
 
 
 def test_merge_core_row_null_currency_is_usd():
