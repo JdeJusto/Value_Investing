@@ -2,7 +2,16 @@
 
 ### Fixed (pending next release)
 
-## [0.37.0] - 2026-11-30
+## [0.37.1] - 2026-11-30
+
+### Added
+- **CI integration-tests job**: PostgreSQL service container, FDB schema
+  migrations, minimal seed data, and `tests/integration` run with
+  `FINANCIAL_DATABASE_URL`. Registers the `integration` pytest mark.
+- **CI lint**: `ruff check . && ruff format --check .` on every push/PR.
+- **CI pyright baseline**: `pyright-baseline.json` locks the current type
+  debt; CI fails only on *new* type errors (see `pyright-baseline.json`).
+
 
 ### Fixed
 - **Strategy backtest integrity**: require real annual prices, pair each FY
