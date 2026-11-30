@@ -214,20 +214,28 @@ def test_analyze_uses_single_year_when_no_history(repo, market, service):
     assert result["piotroski_fscore"] is not None
 
 
-def test_analyze_never_calls_financial_providers(repo, market, service):
+def test_no_prices_never_calls_market_provider(repo):
     repo.upsert_many([_full_record(2024), _full_record(2023)])
 
     class ExplodingProvider:
-        def __init__(self):
-            self.touched = False
-
         def __getattr__(self, name):
-            self.touched = True
             raise AssertionError(f"analytics touched a provider: {name}")
 
-    service.analyze("AAPL")
-    # if any provider attribute had been accessed, the getattr above would have raised
-    assert True
+    service = CompanyAnalysisService(
+        repository=repo,
+        market_provider=ExplodingProvider(),
+    )
+    result = service.analyze("AAPL", no_prices=True)
+
+    assert result is not None
+    assert result["market_cap"] is None
+    assert result["current_price"] is None
+    assert result["dcf_margin_of_safety"] is None
+    assert result["per"] is None
+    assert result["pb"] is None
+    assert result["fcf_yield"] is None
+    assert result["ev_ebit"] is None
+    assert result["altman_zscore"] is None
 
 
 def _quality_record(year: int, source=ProviderName.YAHOO) -> NormalizedFinancials:

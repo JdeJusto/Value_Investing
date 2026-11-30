@@ -217,7 +217,11 @@ class CompanyAnalysisService:
 
         gross_margins = self._gross_margins(rows)
         tax_rate = effective_tax_rate(last, self._default_tax_rate)
-        wacc = self._wacc(ticker, last) or self._default_wacc
+        wacc = (
+            self._default_wacc
+            if no_prices
+            else self._wacc(ticker, last) or self._default_wacc
+        )
 
         roa_current = None
         roa_prior = None
@@ -356,7 +360,16 @@ class CompanyAnalysisService:
         )
 
         result.update(self._data_reliability(ticker, rows))
-        result.update(self._market_edge(ticker, result.get("dcf_value")))
+        if no_prices:
+            result.update(
+                {
+                    "current_price": None,
+                    "market_cap": None,
+                    "dcf_margin_of_safety": None,
+                }
+            )
+        else:
+            result.update(self._market_edge(ticker, result.get("dcf_value")))
         result.update(assess_investment(rows, result))
         # The screener/analyze-full table reads shares from this dict; without
         # it the column was N/A even when the balance sheet had the count.

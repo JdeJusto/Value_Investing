@@ -13,7 +13,9 @@ class AltmanZScoreCalculator(MetricCalculator):
         revenue: float | None = None,
         **kwargs,
     ) -> float | None:
-        if any(v is None for v in [total_assets, total_liabilities, revenue]):
+        if any(
+            v is None for v in [total_assets, total_liabilities, revenue, market_cap]
+        ):
             return None
         if total_assets == 0:
             return None
