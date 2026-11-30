@@ -91,17 +91,22 @@ def _financial_strength(metrics: dict) -> float:
 
 def _cash_generation(metrics: dict) -> float:
     positive = metrics["positive_fcf_ratio"]
-    positive_score = positive * 100.0 if positive is not None else 0.0
+    scores: list[tuple[float, float]] = []
+    if positive is not None:
+        scores.append((positive * 100.0, FCF_POSITIVE_WEIGHT))
     growth = metrics["fcf_growth"]
-    if growth is None:
-        growth_score = 0.0
-    elif growth > 0:
-        growth_score = 100.0
-    elif growth == 0:
-        growth_score = 50.0
-    else:
-        growth_score = 0.0
-    return FCF_POSITIVE_WEIGHT * positive_score + FCF_GROWTH_WEIGHT * growth_score
+    if growth is not None:
+        if growth > 0:
+            growth_score = 100.0
+        elif growth == 0:
+            growth_score = 50.0
+        else:
+            growth_score = 0.0
+        scores.append((growth_score, FCF_GROWTH_WEIGHT))
+    if not scores:
+        return 50.0
+    weight = sum(w for _score, w in scores)
+    return sum(score * w for score, w in scores) / weight
 
 
 def _stability(metrics: dict) -> float:

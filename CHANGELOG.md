@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- **Sparse-history growth metrics**: revenue CAGR uses the fiscal-year span;
+  FCF/debt trends require disjoint windows; YoY deltas skip fiscal-year gaps;
+  missing FCF growth no longer scores as zero.
 - **Split-adjusted per-share methodology inputs**: Graham, Lynch, Graham-Dodd
   and Fisher now use one normalized post-split share count; Graham's earnings
   growth and P/E use per-year EPS rather than aggregate net income divided by

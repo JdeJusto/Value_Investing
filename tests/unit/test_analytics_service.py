@@ -163,6 +163,15 @@ def test_analyze_skips_partial_latest_year_without_revenue(repo, market, service
     assert result["net_income"] == full.net_income
 
 
+def test_analyze_does_not_label_multi_year_growth_as_yoy(repo, market, service):
+    repo.upsert_many([_full_record(2024), _full_record(2020)])
+
+    result = service.analyze("AAPL")
+
+    assert result is not None
+    assert result["revenue_growth"] is None
+
+
 def test_negative_dcf_has_no_margin_of_safety(repo, market, service):
     # A negative DCF must not render a positive margin of safety: the formula
     # (dcf - market_cap) / dcf inverts the sign when the denominator is

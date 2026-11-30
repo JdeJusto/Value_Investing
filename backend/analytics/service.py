@@ -238,6 +238,7 @@ class CompanyAnalysisService:
             "ticker": ticker,
             "market_cap": market_cap,
             "revenue": revenue,
+            "revenue_growth": None,
             "net_income": net_income,
             "net_income_convention": getattr(last, "net_income_convention", None),
             "ebit": ebit,
@@ -254,7 +255,12 @@ class CompanyAnalysisService:
         result["debt_to_equity"] = DebtToEquityCalculator().calculate(
             total_debt=debt, equity=equity
         )
-        if revenue is not None and prior is not None and prior.revenue:
+        if (
+            revenue is not None
+            and prior is not None
+            and prior.revenue not in (None, 0)
+            and current_year - prior_year == 1
+        ):
             result["revenue_growth"] = (revenue - prior.revenue) / prior.revenue
         result["pb"] = PbCalculator().calculate(market_cap=market_cap, equity=equity)
         result["roic"] = RoicCalculator().calculate(

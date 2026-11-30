@@ -113,14 +113,23 @@ def max_yoy_decline(rows: list[NormalizedFinancials]) -> float | None:
     """Largest year-over-year drop in net income, as a negative fraction."""
     ordered = ordered_asc(rows)
     declines: list[float] = []
+    comparable_periods = 0
     for prev, curr in pairwise(ordered):
+        if curr.fiscal_year != prev.fiscal_year + 1:
+            continue
         if (
             prev.net_income is not None
             and curr.net_income is not None
             and prev.net_income != 0
         ):
-            declines.append((curr.net_income - prev.net_income) / prev.net_income)
-    return min(declines) if declines else None
+            comparable_periods += 1
+            if curr.net_income < prev.net_income:
+                declines.append(
+                    (curr.net_income - prev.net_income) / abs(prev.net_income)
+                )
+    if declines:
+        return min(declines)
+    return 0.0 if comparable_periods else None
 
 
 # ----------------------------------------------------------------------
@@ -128,29 +137,34 @@ def max_yoy_decline(rows: list[NormalizedFinancials]) -> float | None:
 # ----------------------------------------------------------------------
 def revenue_cagr(rows: list[NormalizedFinancials]) -> float | None:
     """Compound annual growth rate of revenue over the available period."""
-    ordered = [r.revenue for r in ordered_asc(rows) if r.revenue is not None]
-    if len(ordered) < 2 or ordered[0] <= 0 or ordered[-1] <= 0:
+    available = [r for r in ordered_asc(rows) if r.revenue is not None]
+    if len(available) < 2:
         return None
-    years = len(ordered) - 1
-    return (ordered[-1] / ordered[0]) ** (1.0 / years) - 1.0
+    first = available[0]
+    last = available[-1]
+    years = last.fiscal_year - first.fiscal_year
+    if years <= 0 or first.revenue <= 0 or last.revenue <= 0:
+        return None
+    return (last.revenue / first.revenue) ** (1.0 / years) - 1.0
 
 
 def fcf_growth(rows: list[NormalizedFinancials]) -> float | None:
     """FCF trend: change between the first 3-year and last 3-year averages.
 
-    Requires at least three FCF years: with exactly two the first and last
-    windows are the same pair of values and would trivially produce 0.0,
-    which is a misleading "flat" signal rather than an unknown trend.
+    Requires six observed FCF years so the two three-year windows are disjoint.
+    With fewer observations the overlapping windows would dampen or erase the
+    actual trend. A non-positive starting average is not a meaningful growth
+    denominator.
     """
     ordered = ordered_asc(rows)
     fcfs = [r.free_cash_flow for r in ordered if r.free_cash_flow is not None]
-    if len(fcfs) < 3:
+    if len(fcfs) < 6:
         return None
-    first = sum(fcfs[:3]) / min(len(fcfs), 3)
-    last = sum(fcfs[-3:]) / min(len(fcfs), 3)
-    if first == 0:
+    first = sum(fcfs[:3]) / 3
+    last = sum(fcfs[-3:]) / 3
+    if first <= 0:
         return None
-    return (last - first) / abs(first)
+    return (last - first) / first
 
 
 def positive_fcf_ratio(rows: list[NormalizedFinancials]) -> float | None:
@@ -235,19 +249,19 @@ def revenue_cv(rows: list[NormalizedFinancials]) -> float | None:
 # Aggregated quality metrics
 # ----------------------------------------------------------------------
 def debt_trend(rows: list[NormalizedFinancials]) -> float | None:
-    """Change in debt-to-equity between early and recent years (fraction)."""
+    """Change in debt-to-equity between disjoint early/recent windows."""
     ordered = ordered_asc(rows)
     ratios: list[float | None] = []
     for r in ordered:
         eq = equity_of(r)
-        if r.total_debt is not None and eq:
+        if r.total_debt is not None and r.total_debt >= 0 and eq is not None and eq > 0:
             ratios.append(r.total_debt / eq)
     present = [v for v in ratios if v is not None]
-    if len(present) < 2:
+    if len(present) < 6:
         return None
-    early = sum(present[:3]) / min(len(present), 3)
-    recent = sum(present[-3:]) / min(len(present), 3)
-    if early == 0:
+    early = sum(present[:3]) / 3
+    recent = sum(present[-3:]) / 3
+    if early <= 0:
         return None
     return (recent - early) / abs(early)
 
@@ -258,9 +272,12 @@ def net_income_change(rows: list[NormalizedFinancials]) -> float | None:
     if len(ordered) < 2:
         return None
     prev, last = ordered[-2], ordered[-1]
-    if prev.net_income is None or not last.net_income:
-        return None
-    if prev.net_income == 0:
+    if (
+        last.fiscal_year != prev.fiscal_year + 1
+        or prev.net_income is None
+        or last.net_income is None
+        or prev.net_income == 0
+    ):
         return None
     return (last.net_income - prev.net_income) / abs(prev.net_income)
 

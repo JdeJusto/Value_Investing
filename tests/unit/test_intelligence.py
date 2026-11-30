@@ -13,7 +13,10 @@ from backend.intelligence.buffett_engine import buffett_filter
 from backend.intelligence.moat_analysis import analyze_moat, classify_moat
 from backend.intelligence.quality_metrics import (
     compute_quality_metrics,
+    debt_trend,
     earnings_cv,
+    max_yoy_decline,
+    net_income_change,
     owner_earnings,
     revenue_cagr,
     roic,
@@ -105,6 +108,15 @@ def test_revenue_cagr_none_with_single_year():
     assert revenue_cagr([_make(2024)]) is None
 
 
+def test_revenue_cagr_uses_fiscal_year_span_when_years_are_missing():
+    rows = [
+        _make(2020, revenue=100.0),
+        _make(2024, revenue=200.0),
+    ]
+
+    assert revenue_cagr(rows) == pytest.approx(2 ** (1 / 4) - 1)
+
+
 def test_revenue_cagr_none_with_negative_latest_revenue():
     """A negative latest-year revenue must not produce a complex CAGR.
 
@@ -157,13 +169,75 @@ def test_compute_quality_metrics_empty_history_never_crashes():
     }
 
 
-def test_fcf_growth_requires_three_years():
-    """With exactly two FCF years the first/last windows are the same pair,
-    which used to return a trivial, misleading 0.0. "No trend" is None."""
-    two = _history(range(2023, 2025))
-    assert all(r.free_cash_flow is not None for r in two)
-    metrics = compute_quality_metrics(two)
+def test_fcf_growth_requires_nonoverlapping_windows():
+    """Overlapping three-year windows are insufficient for a trend."""
+    three = _history(range(2022, 2025))
+    five = _history(range(2020, 2025))
+    assert compute_quality_metrics(three)["fcf_growth"] is None
+    assert compute_quality_metrics(five)["fcf_growth"] is None
+
+
+def test_fcf_growth_compares_disjoint_three_year_windows():
+    six = _history(range(2020, 2026))
+    for i, row in enumerate(six, start=1):
+        row.free_cash_flow = i * 10.0
+
+    metrics = compute_quality_metrics(six)
+
+    assert metrics["fcf_growth"] == pytest.approx((50.0 - 20.0) / 20.0)
+
+
+def test_max_yoy_decline_handles_negative_earnings_and_year_gaps():
+    worsening_losses = [
+        _make(2023, net_income=-100.0),
+        _make(2024, net_income=-200.0),
+    ]
+    improving_losses = [
+        _make(2023, net_income=-100.0),
+        _make(2024, net_income=-50.0),
+    ]
+    gap = [
+        _make(2020, net_income=100.0),
+        _make(2024, net_income=10.0),
+    ]
+
+    assert max_yoy_decline(worsening_losses) == pytest.approx(-1.0)
+    assert max_yoy_decline(improving_losses) == 0.0
+    assert max_yoy_decline(gap) is None
+
+
+def test_fcf_growth_is_unknown_with_nonpositive_starting_window():
+    six = _history(range(2020, 2026))
+    for row, value in zip(six, [-30.0, -20.0, -10.0, 10.0, 20.0, 30.0]):
+        row.free_cash_flow = value
+
+    metrics = compute_quality_metrics(six)
+
     assert metrics["fcf_growth"] is None
+
+
+def test_debt_trend_requires_disjoint_windows():
+    five = _history(range(2020, 2025))
+    six = _history(range(2020, 2026))
+    for i, row in enumerate(five + six):
+        row.total_debt = 100.0 + i
+
+    assert debt_trend(five) is None
+    assert debt_trend(six) is not None
+
+
+def test_net_income_change_requires_consecutive_fiscal_years():
+    contiguous = [
+        _make(2023, net_income=100.0),
+        _make(2024, net_income=150.0),
+    ]
+    gap = [
+        _make(2020, net_income=100.0),
+        _make(2024, net_income=150.0),
+    ]
+
+    assert net_income_change(contiguous) == pytest.approx(0.5)
+    assert net_income_change(gap) is None
 
 
 def test_analyze_moat_empty_history_returns_none_type():
@@ -224,6 +298,13 @@ def test_buffett_filter_breakdown_weights_sum_to_one():
         + be.STABILITY_WEIGHT
     )
     assert weights == pytest.approx(1.0)
+
+
+def test_missing_fcf_growth_is_neutral_not_a_zero_score():
+    from backend.intelligence.buffett_engine import _cash_generation
+
+    assert _cash_generation({"positive_fcf_ratio": 1.0, "fcf_growth": None}) == 100.0
+    assert _cash_generation({"positive_fcf_ratio": None, "fcf_growth": None}) == 50.0
 
 
 # ----------------------------------------------------------------------
@@ -448,6 +529,26 @@ def test_delta_metrics_capture_deterioration():
     assert deltas["roic_delta"] < 0
     assert deltas["fcf_delta"] < 0
     assert deltas["revenue_growth_delta"] < 0
+
+
+def test_delta_metrics_do_not_treat_multi_year_gaps_as_yoy():
+    from backend.intelligence.delta_metrics import compute_delta_metrics
+
+    history = [
+        _row(2021, 1_000_000, 0.55, 0.32, 150_000),
+        _row(2022, 1_100_000, 0.58, 0.30, 140_000),
+        _row(2024, 1_250_000, 0.66, 0.22, 80_000),
+    ]
+
+    deltas = compute_delta_metrics(history)
+
+    assert deltas["revenue_growth_last"] is None
+    assert deltas["revenue_growth_prev"] == pytest.approx(0.10)
+    assert deltas["revenue_growth_delta"] is None
+    assert deltas["gross_margin_delta"] is None
+    assert deltas["fcf_delta"] is None
+    assert deltas["roic_delta"] is None
+    assert deltas["net_income_change"] is None
 
 
 # ----------------------------------------------------------------------

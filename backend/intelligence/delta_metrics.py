@@ -16,6 +16,12 @@ from backend.intelligence.quality_metrics import (
 )
 
 
+def _consecutive_years(
+    earlier: NormalizedFinancials, later: NormalizedFinancials
+) -> bool:
+    return later.fiscal_year == earlier.fiscal_year + 1
+
+
 def _growth(prev: float | None, last: float | None) -> float | None:
     if prev is None or last is None or prev == 0:
         return None
@@ -26,6 +32,8 @@ def _margin_delta(rows: list[NormalizedFinancials], margin_fn) -> float | None:
     if len(rows) < 2:
         return None
     ordered = ordered_asc(rows)
+    if not _consecutive_years(ordered[-2], ordered[-1]):
+        return None
     return (
         (margin_fn(ordered[-1]) or 0.0) - (margin_fn(ordered[-2]) or 0.0)
         if margin_fn(ordered[-1]) is not None and margin_fn(ordered[-2]) is not None
@@ -44,6 +52,8 @@ def _prev_margin_delta(rows: list[NormalizedFinancials], margin_fn) -> float | N
     if len(rows) < 3:
         return None
     ordered = ordered_asc(rows)
+    if not _consecutive_years(ordered[-3], ordered[-2]):
+        return None
     cur = margin_fn(ordered[-2])
     prev = margin_fn(ordered[-3])
     if cur is None or prev is None:
@@ -69,7 +79,7 @@ def _operating_margin(row: NormalizedFinancials) -> float | None:
 
 def _debt_equity(row: NormalizedFinancials) -> float | None:
     eq = equity_of(row)
-    if row.total_debt is None or not eq:
+    if row.total_debt is None or row.total_debt < 0 or eq is None or eq <= 0:
         return None
     return row.total_debt / eq
 
@@ -104,22 +114,29 @@ def compute_delta_metrics(rows: list[NormalizedFinancials]) -> dict:
         }
 
     last_two = ordered[-2:]
+    current_pair_consecutive = _consecutive_years(last_two[0], last_two[1])
+    previous_pair = ordered[-3:-1] if len(ordered) >= 3 else []
+    previous_pair_consecutive = len(previous_pair) == 2 and _consecutive_years(
+        previous_pair[0], previous_pair[1]
+    )
 
     def revenue_growth(pair: list[NormalizedFinancials]) -> float | None:
         if len(pair) < 2:
             return None
         return _growth(pair[0].revenue, pair[1].revenue)
 
-    rev_growth_last = revenue_growth(ordered[-2:])
-    rev_growth_prev = revenue_growth(ordered[-3:-1]) if len(ordered) >= 3 else None
+    rev_growth_last = revenue_growth(last_two) if current_pair_consecutive else None
+    rev_growth_prev = (
+        revenue_growth(previous_pair) if previous_pair_consecutive else None
+    )
 
     fcf_prev = last_two[0].free_cash_flow
     fcf_last = last_two[1].free_cash_flow
-    fcf_delta = _growth(fcf_prev, fcf_last)
+    fcf_delta = _growth(fcf_prev, fcf_last) if current_pair_consecutive else None
 
     fcf_growth_last = fcf_delta
     fcf_growth_prev = None
-    if len(ordered) >= 3:
+    if previous_pair_consecutive:
         fcf_prev_prev = ordered[-3].free_cash_flow
         fcf_growth_prev = _growth(fcf_prev_prev, fcf_prev)
     fcf_growth_delta = (
@@ -128,29 +145,33 @@ def compute_delta_metrics(rows: list[NormalizedFinancials]) -> dict:
         else None
     )
 
-    roic_prev = roic(ordered[-2])
-    roic_last = roic(ordered[-1])
+    roic_prev = roic(ordered[-2]) if current_pair_consecutive else None
+    roic_last = roic(ordered[-1]) if current_pair_consecutive else None
     roic_delta = (
         roic_last - roic_prev
         if roic_prev is not None and roic_last is not None
         else None
     )
 
-    roic_prev_prev = roic(ordered[-3]) if len(ordered) >= 3 else None
+    roic_prev_prev = roic(ordered[-3]) if previous_pair_consecutive else None
     roic_delta_prev = (
         roic_prev - roic_prev_prev
         if roic_prev_prev is not None and roic_prev is not None
         else None
     )
 
-    de_prev = _debt_equity(ordered[-2])
-    de_last = _debt_equity(ordered[-1])
+    de_prev = _debt_equity(ordered[-2]) if current_pair_consecutive else None
+    de_last = _debt_equity(ordered[-1]) if current_pair_consecutive else None
     debt_delta = (
         de_last - de_prev if de_prev is not None and de_last is not None else None
     )
 
     prev_income = ordered[-2].net_income
-    net_income_change = _growth(prev_income, last_two[1].net_income)
+    net_income_change = (
+        _growth(prev_income, last_two[1].net_income)
+        if current_pair_consecutive
+        else None
+    )
 
     return {
         "revenue_growth_last": rev_growth_last,
