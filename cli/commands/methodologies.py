@@ -36,6 +36,7 @@ def register(subparsers) -> None:
         help="Multi-methodology engine commands",
         description="List, show and compare registered investment methodologies.",
     )
+    group.set_defaults(func=lambda _args: group.print_help())
     group_sub = group.add_subparsers(dest="methodology_command", title="Methodologies")
     methodologies_list.register(group_sub)
     methodologies_show.register(group_sub)

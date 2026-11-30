@@ -201,6 +201,14 @@ def test_flag_before_the_command_disables_color(monkeypatch):
     assert ESC not in out
 
 
+def test_methodologies_without_subcommand_shows_group_help(monkeypatch):
+    out = _run_main(monkeypatch, "methodologies")
+
+    assert "List, show and compare registered investment methodologies." in out
+    assert "list" in out
+    assert "show" in out
+
+
 def test_flag_after_a_nested_subcommand_disables_color(monkeypatch):
     out = _run_main(monkeypatch, "methodologies", "list", "--no-color")
     assert "Registered methodologies" in out
