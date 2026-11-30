@@ -4,7 +4,7 @@
 # carries tool configuration so `--cov` has a single source of truth.
 
 [tool.coverage.run]
-source = ["backend", "cli", "scripts"]
+source = ["backend", "cli", "scripts", "ui"]
 omit = [
     "*/tests/*",
     "*/__pycache__/*",

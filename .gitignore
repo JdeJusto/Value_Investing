@@ -163,7 +163,7 @@ logs/*
 !logs/.gitkeep
 
 # Runtime artifacts: background workflow logs and per-run resume checkpoints
-# (machine-specific; the daily reports and daily_state.json stay tracked)
+# (machine-specific; daily reports and state are regenerated each run)
 data/logs/*
 data/rankings/*
 !data/logs/.gitkeep

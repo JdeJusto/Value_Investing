@@ -94,16 +94,17 @@ a peer comparison radar. Methodology ranking is available from the CLI with
 python scripts/daily_workflow.py
 ```
 
-Syncs SEC filings and Yahoo prices into FDB, evaluates alerts, and writes the
-daily report. Supports `--resume` and health checks before each stage. Exit
-codes: `0` success, `1` partial, `2` could not run. See
+Syncs SEC filings into FDB and fetches Yahoo prices in memory for the analyzed
+tickers (prices are evaluated per-run and never persisted). Evaluates alerts,
+and writes the daily report. Supports `--resume` and health checks before each
+stage. Exit codes: `0` success, `1` partial, `2` could not run. See
 [`docs/runbook_daily.md`](docs/runbook_daily.md) for failure modes and recovery.
 
 ## Data (FDB)
 
 Requires [Financial-DataBase](https://github.com/JdeJusto/Financial-DataBase)
 at `~/Financial-DataBase` and a local PostgreSQL populated with SEC financial
-facts, prices, and company metadata.
+facts and company metadata (prices are fetched on demand and never persisted).
 
 ## Contributing
 

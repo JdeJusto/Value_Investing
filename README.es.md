@@ -93,16 +93,19 @@ disponible en CLI con `vi rank`.
 python scripts/daily_workflow.py
 ```
 
-Sincroniza filings de la SEC y precios de Yahoo en FDB, evalúa alertas y genera
-el informe diario. Admite `--resume` y health checks antes de cada etapa.
-Códigos de salida: `0` éxito, `1` parcial, `2` no se pudo ejecutar. Véase
+Sincroniza filings de la SEC en FDB y obtiene precios de Yahoo en memoria para
+los tickers analizados (los precios se evalúan por ejecución y nunca se
+persisten). Evalúa alertas y genera el informe diario. Admite `--resume` y
+health checks antes de cada etapa. Códigos de salida: `0` éxito, `1` parcial,
+`2` no se pudo ejecutar. Véase
 [`docs/runbook_daily.md`](docs/runbook_daily.md) para fallos y recuperación.
 
 ## Datos (FDB)
 
 Requiere [Financial-DataBase](https://github.com/JdeJusto/Financial-DataBase)
-en `~/Financial-DataBase` y una base PostgreSQL local con facts financieros,
-precios y metadatos de compañías.
+en `~/Financial-DataBase` y una base PostgreSQL local con facts financieros y
+metadatos de compañías (los precios se obtienen bajo demanda y nunca se
+persisten).
 
 ## Contribuir
 
