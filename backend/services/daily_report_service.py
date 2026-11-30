@@ -7,12 +7,17 @@ database. The daily_workflow script feeds it the analysis outputs.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import tempfile
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 from backend.alerts.alert_engine import Alert
+
+logger = logging.getLogger("backend.daily_report")
 
 ALERT_LABELS = {
     "BUY_SIGNAL": "Buy signal",
@@ -68,21 +73,63 @@ class DailyReport:
         }
 
 
+STATE_VERSION = 1
+
+
 def load_state(path: str) -> dict:
-    """Load the previous-run state (empty when absent or corrupt)."""
+    """Load the previous-run state (empty when absent or corrupt).
+
+    A corrupt file is quarantined next to ``path`` so the previous good
+    baseline is never silently overwritten by a truncated write.
+    """
     try:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
             return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError) as exc:
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        corrupted = Path(path).with_name(f"{Path(path).name}.corrupt-{stamp}")
+        try:
+            os.replace(path, corrupted)
+        except OSError:
+            pass
+        logger.warning(
+            "Quarantined corrupt state file %s -> %s (%s)", path, corrupted, exc
+        )
         return {}
 
 
 def save_state(path: str, state: dict) -> None:
-    """Persist the current state for the next run's SELL_WARNING compare."""
+    """Persist the current state atomically for the next run's SELL_WARNING compare.
+
+    The write uses a unique temp file + fsync + atomic replace so a crash or
+    a concurrent workflow can never leave a half-written baseline behind.
+    """
+    payload = {
+        "date": datetime.now(UTC).date().isoformat(),
+        "version": STATE_VERSION,
+        "scores": state,
+    }
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(state, handle, ensure_ascii=False, indent=2)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{os.path.basename(path)}.",
+        suffix=".tmp",
+        dir=os.path.dirname(path) or ".",
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def trim_state(analyses: dict[str, dict]) -> dict:

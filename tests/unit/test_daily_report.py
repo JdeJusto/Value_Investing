@@ -1,5 +1,6 @@
 """Unit tests for the daily report service and daily workflow helpers."""
 
+import json
 from datetime import date
 
 import pytest
@@ -49,9 +50,11 @@ class TestStatePersistence:
     def test_save_and_load_roundtrip(self, tmp_path):
         path = tmp_path / "state.json"
         save_state(str(path), {"AAPL": {"composite_score": {"total_score": 78.0}}})
-        assert load_state(str(path)) == {
-            "AAPL": {"composite_score": {"total_score": 78.0}}
-        }
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert raw["version"] == 1
+        assert isinstance(raw["date"], str) and len(raw["date"]) == 10
+        assert raw["scores"] == {"AAPL": {"composite_score": {"total_score": 78.0}}}
+        assert load_state(str(path)) == raw
 
     def test_trim_state_keeps_only_composite(self):
         analyses = {
