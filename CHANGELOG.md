@@ -2,7 +2,25 @@
 
 ### Fixed (pending next release)
 
-## [0.37.1] - 2026-11-30
+## [0.37.2] - 2026-11-30
+
+### Fixed
+- **Daily workflow baseline protection**: `daily_state.json` is no longer
+  overwritten by a degraded run (skipped network stage or JSON fallback) or
+  by a limited run (`--limit`). Limited-but-healthy runs merge their scores
+  into the existing baseline instead of replacing it, so `SELL_WARNING`
+  comparison against the previous day is not destroyed by a partial run.
+- **Consensus protection**: the consensus artifact is no longer written by a
+  degraded run.
+- **Exit code hygiene**: `_exit_code` now returns `EXIT_PARTIAL` (1) when the
+  JSON fallback served incomplete fundamentals, not just when a network stage
+  was skipped.
+- **systemd unit**: `deploy/systemd/value-investing-daily.service` now waits
+  for PostgreSQL, SEC EDGAR and Yahoo Finance before starting (`ExecStartPre`),
+  sets `VI_REQUIRE_FDB=1` so a missing DB fails loud instead of silently
+  falling back to the legacy JSON store, and fails after 5 minutes instead of
+  running against a half-initialized host.
+
 
 ### Added
 - **CI integration-tests job**: PostgreSQL service container, FDB schema

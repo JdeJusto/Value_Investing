@@ -129,9 +129,10 @@ EXIT_PARTIAL = 1  # a network stage was skipped (provider down / retries exhaust
 EXIT_FAILED = 2  # the run could not start (broken config / unreachable database)
 
 
-def _exit_code(stage_skipped: bool) -> int:
-    """EXIT_PARTIAL when a network stage was skipped, otherwise EXIT_OK."""
-    return EXIT_PARTIAL if stage_skipped else EXIT_OK
+def _exit_code(stage_skipped: bool, json_fallback: bool = False) -> int:
+    """EXIT_PARTIAL when a network stage was skipped or the JSON fallback
+    served incomplete fundamentals, otherwise EXIT_OK."""
+    return EXIT_PARTIAL if (stage_skipped or json_fallback) else EXIT_OK
 
 
 def _repository_label(repository: object) -> str:
@@ -1031,7 +1032,7 @@ def _run(args) -> int:
     # universe/date automatically. A consensus failure must not discard the
     # daily screening, alerts, or report that already completed successfully.
     consensus_path = None
-    if not args.dry_run:
+    if not args.dry_run and not degraded:
         try:
             from scripts.compute_consensus_rankings import main as compute_consensus
 
@@ -1057,6 +1058,10 @@ def _run(args) -> int:
                 logger.info("consensus updated: %s", consensus_path)
         except Exception:
             logger.exception("consensus update failed; daily report is preserved")
+    elif degraded:
+        logger.warning(
+            "degraded run: preserving existing consensus artifact"
+        )
     timings["consensus"] = time.time() - tick
     tick = time.time()
 
@@ -1162,7 +1167,7 @@ def _run(args) -> int:
     if args.dry_run:
         print("=== DRY-RUN — no files written ===")
         print(body)
-        return _exit_code(stage_skipped)
+        return _exit_code(stage_skipped, json_fallback=json_fallback)
 
     if run_state is not None:
         run_state.set_stage("report")
@@ -1180,9 +1185,31 @@ def _run(args) -> int:
     report_path.write_text(body, encoding="utf-8")
     print(f"Report written: {report_path}")
 
+    # Never let a degraded run (skipped network stage or JSON fallback) or a
+    # limited run (--limit) destroy the daily_state baseline used for
+    # SELL_WARNING comparison. A limited but healthy run merges its scores
+    # into the existing baseline instead of replacing it.
     state_path = out_dir / "daily_state.json"
-    save_state(str(state_path), trim_state(cache))
-    print(f"State written: {state_path}")
+    if degraded:
+        logger.warning(
+            "degraded run (stage_skipped=%s, json_fallback=%s): preserving "
+            "existing daily_state.json baseline",
+            stage_skipped,
+            json_fallback,
+        )
+    elif getattr(args, "limit", None):
+        existing = load_state(str(state_path)) if state_path.exists() else {}
+        existing_scores = existing.get("scores", {}) if isinstance(existing, dict) else {}
+        merged_scores = {**existing_scores, **trim_state(cache)}
+        save_state(str(state_path), merged_scores)
+        logger.info(
+            "limited run (--limit %d): merged %d scores into daily_state baseline",
+            args.limit,
+            len(trim_state(cache)),
+        )
+    else:
+        save_state(str(state_path), trim_state(cache))
+        print(f"State written: {state_path}")
     if consensus_path is not None:
         print(f"Consensus written: {consensus_path}")
 
@@ -1202,7 +1229,7 @@ def _run(args) -> int:
         archived = run_state.complete()
         print(f"Run state archived: {archived}")
 
-    return _exit_code(stage_skipped)
+    return _exit_code(stage_skipped, json_fallback=json_fallback)
 
 
 def _price_abort_threshold() -> int:
