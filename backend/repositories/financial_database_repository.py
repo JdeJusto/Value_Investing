@@ -636,24 +636,22 @@ class FinancialDatabaseRepository(
                 return None
             return float(value) * fx
 
-        # FDB's explicit USD columns take precedence. If one is absent, use
-        # the period FX implied by converted revenue when available; otherwise
-        # clear the local-currency value rather than letting downstream ratios
-        # mix currencies.
+        # FDB's explicit USD columns take precedence. When a USD column is
+        # absent we clear the local-currency value instead of converting it
+        # with an implied FX: fabricating core figures from a revenue-derived
+        # rate can silently mix magnitudes.
         for field in _CORE_USD_FIELDS:
             value = core.get(f"{field}_usd")
             if value is not None:
                 updates[field] = float(value)
             elif currency != "USD":
-                updates[field] = convert_local_amount(getattr(row, field, None))
+                updates[field] = None
 
         cash_usd = core.get("cash_usd")
         if cash_usd is not None:
             updates["cash_and_equivalents"] = float(cash_usd)
         elif currency != "USD":
-            updates["cash_and_equivalents"] = convert_local_amount(
-                getattr(row, "cash_and_equivalents", None)
-            )
+            updates["cash_and_equivalents"] = None
 
         if currency != "USD":
             for field in _MONETARY_FIELDS:
