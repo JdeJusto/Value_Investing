@@ -99,63 +99,71 @@ with tab_single:
     with col4:
         include_na = st.checkbox("Include N/A", value=False, key="single_include_na")
 
+    run_single = st.button("Run ranking", key="single_run", type="primary")
     universe_tickers = UNIVERSE_OPTIONS.get(universe_label, [])
 
-    @st.cache_data(ttl=3600, show_spinner="Ranking by methodology...")
-    def _rank_single_cached(
-        method_name: str, universe_key: str, n: int, include_na_flag: bool
-    ):
-        tickers = UNIVERSE_OPTIONS.get(universe_key, [])
-        return rank_by_methodology(
-            method_name, tickers, top_n=n, include_na=include_na_flag
-        )
-
-    if not universe_tickers:
-        st.warning("Selected universe is empty.")
-    else:
-        try:
-            results = _rank_single_cached(
-                methodology, universe_label, int(top_n), include_na
+    if run_single:
+        if len(universe_tickers) > 500:
+            st.warning(
+                f"About {len(universe_tickers)} tickers will be ranked; this may "
+                "take a while and call the price provider for each one."
             )
-            if not results:
-                st.info(
-                    "No results to display (all tickers may be N/A or insufficient data)."
-                )
-            else:
-                na_count = (
-                    sum(1 for r in results if r.n_a_reason is not None)
-                    if include_na
-                    else 0
-                )
-                st.caption(f"Showing top {len(results)} by {methodology}.")
-                if not include_na:
-                    st.caption(
-                        "N/A and INSUFFICIENT_DATA tickers are excluded by default."
-                    )
-                elif na_count > 0:
-                    st.caption(f"{na_count} tickers shown as N/A.")
 
-                rows = []
-                for idx, r in enumerate(results, 1):
-                    score_str = f"{r.score:.2f}" if r.score is not None else "—"
-                    rows.append(
-                        {
-                            "Rank": idx,
-                            "Ticker": r.ticker,
-                            "Family": r.family,
-                            "Verdict": r.verdict.value,
-                            "Score": score_str,
-                            "Action": f"[View →](./Analysis?ticker={r.ticker})",
-                        }
-                    )
-                df = dataframe_with_download(
-                    rows,
-                    f"methodology_ranking_{methodology}_{universe_label.replace(' ', '_')}.csv",
-                    f"methodology_ranking_{methodology}",
+        @st.cache_data(ttl=3600, show_spinner="Ranking by methodology...")
+        def _rank_single_cached(
+            method_name: str, universe_key: str, n: int, include_na_flag: bool
+        ):
+            tickers = UNIVERSE_OPTIONS.get(universe_key, [])
+            return rank_by_methodology(
+                method_name, tickers, top_n=n, include_na=include_na_flag
+            )
+
+        if not universe_tickers:
+            st.warning("Selected universe is empty.")
+        else:
+            try:
+                results = _rank_single_cached(
+                    methodology, universe_label, int(top_n), include_na
                 )
-                st.dataframe(df, hide_index=True, width="stretch")
-        except (ValueError, KeyError) as e:
-            st.error(f"Error ranking: {e}")
+                if not results:
+                    st.info(
+                        "No results to display (all tickers may be N/A or "
+                        "insufficient data)."
+                    )
+                else:
+                    na_count = (
+                        sum(1 for r in results if r.n_a_reason is not None)
+                        if include_na
+                        else 0
+                    )
+                    st.caption(f"Showing top {len(results)} by {methodology}.")
+                    if not include_na:
+                        st.caption(
+                            "N/A and INSUFFICIENT_DATA tickers are excluded by default."
+                        )
+                    elif na_count > 0:
+                        st.caption(f"{na_count} tickers shown as N/A.")
+
+                    rows = []
+                    for idx, r in enumerate(results, 1):
+                        score_str = f"{r.score:.2f}" if r.score is not None else "—"
+                        rows.append(
+                            {
+                                "Rank": idx,
+                                "Ticker": r.ticker,
+                                "Family": r.family,
+                                "Verdict": r.verdict.value,
+                                "Score": score_str,
+                                "Action": f"[View →](./Analysis?ticker={r.ticker})",
+                            }
+                        )
+                    dataframe_with_download(
+                        rows,
+                        f"methodology_ranking_{methodology}_{universe_label.replace(' ', '_')}.csv",
+                        f"methodology_ranking_{methodology}",
+                    )
+            except (ValueError, KeyError) as e:
+                st.error(f"Error ranking: {e}")
 
 # --- Tab 2: Combine ---
 with tab_combine:
@@ -185,70 +193,77 @@ with tab_combine:
             "Top N", min_value=5, max_value=100, value=20, step=5, key="combine_topn"
         )
 
+    run_combine = st.button("Run ranking", key="combine_run", type="primary")
     universe_tickers2 = UNIVERSE_OPTIONS.get(universe_label2, [])
 
-    @st.cache_data(ttl=3600, show_spinner="Combining methodologies...")
-    def _rank_combined_cached(
-        methods_tuple: tuple, universe_key: str, strategy_name: str, n: int
-    ):
-        tickers = UNIVERSE_OPTIONS.get(universe_key, [])
-        return rank_combined(
-            list(methods_tuple), tickers, strategy_name.lower(), top_n=n
-        )
-
-    if not selected_methods:
-        st.warning("Select at least one methodology.")
-    elif not universe_tickers2:
-        st.warning("Selected universe is empty.")
-    else:
-        try:
-            results = _rank_combined_cached(
-                tuple(selected_methods), universe_label2, strategy, int(top_n2)
+    if run_combine:
+        if len(universe_tickers2) > 500:
+            st.warning(
+                f"About {len(universe_tickers2)} tickers will be ranked; this may "
+                "take a while and call the price provider for each one."
             )
-            if not results:
-                st.info("No tickers pass the combination criteria.")
-            else:
-                if strategy == "AND":
-                    st.caption(
-                        f"{len(results)} tickers pass all selected methodologies (BUY or WATCH in all)."
-                    )
-                elif strategy == "OR":
-                    st.caption(
-                        f"{len(results)} tickers pass at least one selected methodology (BUY or WATCH in any)."
-                    )
-                else:
-                    st.caption(
-                        f"{len(results)} tickers with numeric scores in all methodologies (weighted)."
-                    )
 
-                rows = []
-                for idx, r in enumerate(results, 1):
-                    row = {"Rank": idx, "Ticker": r.ticker}
-                    for m in selected_methods:
-                        rt = r.per_methodology.get(m)
-                        if rt:
-                            score_str = (
-                                f"{rt.score:.2f}" if rt.score is not None else "—"
-                            )
-                            row[m] = f"{rt.verdict.value} {score_str}"
-                        else:
-                            row[m] = "—"
-                    combined_score_str = (
-                        f"{r.combined_score:.2f}"
-                        if r.combined_score is not None
-                        else "—"
-                    )
-                    row["Combined"] = combined_score_str
-                    row["Combined Verdict"] = r.combined_verdict.value
-                    row["Note"] = r.rationale
-                    row["Action"] = f"[View →](./Analysis?ticker={r.ticker})"
-                    rows.append(row)
+        @st.cache_data(ttl=3600, show_spinner="Combining methodologies...")
+        def _rank_combined_cached(
+            methods_tuple: tuple, universe_key: str, strategy_name: str, n: int
+        ):
+            tickers = UNIVERSE_OPTIONS.get(universe_key, [])
+            return rank_combined(
+                list(methods_tuple), tickers, strategy_name.lower(), top_n=n
+            )
 
-                df = dataframe_with_download(
-                    rows,
-                    f"methodology_combined_{strategy}_{universe_label2.replace(' ', '_')}.csv",
-                    f"methodology_combined_{strategy}",
+        if not selected_methods:
+            st.warning("Select at least one methodology.")
+        elif not universe_tickers2:
+            st.warning("Selected universe is empty.")
+        else:
+            try:
+                results = _rank_combined_cached(
+                    tuple(selected_methods), universe_label2, strategy, int(top_n2)
                 )
-                st.dataframe(df, hide_index=True, width="stretch")
-        except (ValueError, KeyError) as e:
-            st.error(f"Error combining: {e}")
+                if not results:
+                    st.info("No tickers pass the combination criteria.")
+                else:
+                    if strategy == "AND":
+                        st.caption(
+                            f"{len(results)} tickers pass all selected methodologies (BUY or WATCH in all)."
+                        )
+                    elif strategy == "OR":
+                        st.caption(
+                            f"{len(results)} tickers pass at least one selected methodology (BUY or WATCH in any)."
+                        )
+                    else:
+                        st.caption(
+                            f"{len(results)} tickers with numeric scores in all methodologies (weighted)."
+                        )
+
+                    rows = []
+                    for idx, r in enumerate(results, 1):
+                        row = {"Rank": idx, "Ticker": r.ticker}
+                        for m in selected_methods:
+                            rt = r.per_methodology.get(m)
+                            if rt:
+                                score_str = (
+                                    f"{rt.score:.2f}" if rt.score is not None else "—"
+                                )
+                                row[m] = f"{rt.verdict.value} {score_str}"
+                            else:
+                                row[m] = "—"
+                        combined_score_str = (
+                            f"{r.combined_score:.2f}"
+                            if r.combined_score is not None
+                            else "—"
+                        )
+                        row["Combined"] = combined_score_str
+                        row["Combined Verdict"] = r.combined_verdict.value
+                        row["Note"] = r.rationale
+                        row["Action"] = f"[View →](./Analysis?ticker={r.ticker})"
+                        rows.append(row)
+
+                    dataframe_with_download(
+                        rows,
+                        f"methodology_combined_{strategy}_{universe_label2.replace(' ', '_')}.csv",
+                        f"methodology_combined_{strategy}",
+                    )
+            except (ValueError, KeyError) as e:
+                st.error(f"Error combining: {e}")
