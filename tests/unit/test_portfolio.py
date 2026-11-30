@@ -252,3 +252,19 @@ def test_service_performance_reports_allocation(tmp_path):
     perf = service.performance()
     assert perf["market_value"] == pytest.approx(10000.0)
     assert perf["allocation"]["risk"]["single_name_risk"] is True
+
+
+def test_portfolio_repository_quarantines_corrupt_file(tmp_path):
+    path = tmp_path / "portfolio.json"
+    path.write_text("{not json", encoding="utf-8")
+    repo = JsonPortfolioRepository(path)
+    assert len(repo.load().positions) == 0
+    assert any(p.name.startswith("portfolio.json.corrupt-") for p in tmp_path.iterdir())
+
+
+def test_portfolio_repository_saves_with_restricted_permissions(tmp_path):
+    path = tmp_path / "portfolio.json"
+    repo = JsonPortfolioRepository(path)
+    repo.save(Portfolio())
+    mode = path.stat().st_mode & 0o777
+    assert mode == 0o600

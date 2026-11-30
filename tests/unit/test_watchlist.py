@@ -208,3 +208,19 @@ def test_export_rows_monitoring_only(service):
 
 def test_export_rows_empty(watchlist_repo):
     assert WatchlistService(watchlist_repo).export_rows() == []
+
+
+def test_watchlist_repository_quarantines_corrupt_file(tmp_path):
+    path = tmp_path / "watchlist.json"
+    path.write_text("{not json")
+    repo = JsonWatchlistRepository(path)
+    assert repo.load().items == []
+    assert any(p.name.startswith("watchlist.json.corrupt-") for p in tmp_path.iterdir())
+
+
+def test_watchlist_repository_saves_with_restricted_permissions(tmp_path):
+    path = tmp_path / "watchlist.json"
+    repo = JsonWatchlistRepository(path)
+    repo.save(Watchlist())
+    mode = path.stat().st_mode & 0o777
+    assert mode == 0o600
