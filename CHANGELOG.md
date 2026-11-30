@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Fixed
+- **FDB balance-sheet completeness**: preserve reported inventory and
+  non-current debt in normalized rows; do not publish `total_debt` when only
+  one portion is reported, unless the filing provides an aggregate that
+  explicitly includes current maturities.
+
 ## [0.36.0] - 2026-11-24
 
 ### Removed

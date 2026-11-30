@@ -228,6 +228,7 @@ class TestNormalizeFiscalYearDedup:
         facts = [
             _fact("Revenues", 37.895e9, date(2025, 1, 31)),
             _fact("Revenues", 41.525e9, date(2026, 1, 31)),  # next year
+            _fact("DebtCurrent", 0.0, date(2025, 1, 31)),
             _fact("LongTermDebt", 30e9, date(2025, 1, 31)),
             _fact(
                 "EntityCommonStockSharesOutstanding",
@@ -257,10 +258,39 @@ class TestNormalizeFiscalYearDedup:
         facts = [
             _fact("LongTermDebt", 5.115e9, date(2025, 12, 31)),
             _fact("LongTermDebtNoncurrent", 5.115e9, date(2025, 12, 31)),
+            _fact("DebtCurrent", 0.0, date(2025, 12, 31)),
             _fact("CashAndCashEquivalents", 1e9, date(2025, 12, 31)),
         ]
         normalized = self._repo._normalize_financial_facts(facts)
         assert normalized["balance"]["total_debt"] == 5.115e9
+        assert normalized["balance"]["long_term_debt"] == 5.115e9
+
+    def test_total_debt_is_unknown_when_one_portion_is_unreported(self):
+        long_term_only = self._repo._normalize_financial_facts(
+            [_fact("LongTermDebt", 5.115e9, date(2025, 12, 31))]
+        )
+        current_only = self._repo._normalize_financial_facts(
+            [_fact("DebtCurrent", 250e6, date(2025, 12, 31))]
+        )
+
+        assert long_term_only["balance"].get("total_debt") is None
+        assert long_term_only["balance"]["long_term_debt"] == 5.115e9
+        assert current_only["balance"].get("total_debt") is None
+
+    def test_fdb_normalized_row_keeps_inventory_and_long_term_debt(self):
+        statements = {
+            "income": {},
+            "balance": {
+                "inventory": 12.0,
+                "long_term_debt": 30.0,
+            },
+            "cash_flow": {},
+        }
+
+        row = self._repo._build_normalized_financials("T", 2025, statements)
+
+        assert row.inventory == 12.0
+        assert row.long_term_debt == 30.0
 
     def test_total_debt_including_current_maturities_is_not_double_counted(self):
         facts = [
@@ -304,8 +334,9 @@ class TestNormalizeFiscalYearDedup:
 
     def test_total_debt_max_pe_scoped_to_balance_facts(self):
         # An as-of cover-page fact with a later period_end must not push the
-        # balance snapshot to an empty bucket, or total debt would be dropped.
+        # debt snapshot to an empty bucket, or total debt would be dropped.
         facts = [
+            _fact("DebtCurrent", 0.0, date(2025, 9, 30)),
             _fact("LongTermDebt", 8.5e9, date(2025, 9, 30)),
             _fact("EntityPublicFloat", 400e6, date(2025, 11, 15)),
         ]
@@ -336,6 +367,7 @@ class TestNormalizeFiscalYearDedup:
                 3.57e9,
                 date(2025, 9, 30),
             ),
+            _fact("DebtCurrent", 0.0, date(2025, 9, 30)),
             _fact("LongTermDebt", 2.36e9, date(2025, 9, 30)),
         ]
         normalized = self._repo._normalize_financial_facts(facts)

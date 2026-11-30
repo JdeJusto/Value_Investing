@@ -209,6 +209,7 @@ class NormalizationMixin:
                 concept in BALANCE_SHEET_CONCEPTS
                 or concept in DEBT_CURRENT_RANK
                 or concept in DEBT_NONCURRENT_RANK
+                or concept in DEBT_TOTAL_RANK
             ):
                 field_name = BALANCE_SHEET_CONCEPTS.get(concept, "total_debt")
                 # Total debt: take the current and non-current portions from the
@@ -273,14 +274,19 @@ class NormalizationMixin:
             elif concept == "OperatingLeaseLeaseIncome" and rental_income is None:
                 rental_income = value
 
-        # Combine the current + non-current debt portions (single preferred tag
-        # each) into total_debt. Absent both, the field stays unset.
+        # Preserve long-term debt separately. A one-sided observation is not a
+        # complete total-debt figure: do not silently treat the unreported
+        # current/non-current portion as zero.
+        if debt_noncurrent is not None:
+            balance_data["long_term_debt"] = debt_noncurrent[0]
+
+        # Combine current + non-current only when both portions are reported.
+        # Some filers instead report an aggregate that explicitly includes
+        # current maturities; that tag is already a total and takes precedence.
         if debt_total is not None:
             balance_data["total_debt"] = debt_total[0]
-        elif debt_current is not None or debt_noncurrent is not None:
-            balance_data["total_debt"] = (debt_current[0] if debt_current else 0.0) + (
-                debt_noncurrent[0] if debt_noncurrent else 0.0
-            )
+        elif debt_current is not None and debt_noncurrent is not None:
+            balance_data["total_debt"] = debt_current[0] + debt_noncurrent[0]
 
         # IFRS split revenue: sum the components when no total revenue concept
         # won (Sanofi files RevenueFromSaleOfGoods + OtherRevenue).
@@ -529,6 +535,8 @@ class NormalizationMixin:
             total_assets=balance.get("total_assets"),
             total_liabilities=balance.get("total_liabilities"),
             total_debt=balance.get("total_debt"),
+            long_term_debt=balance.get("long_term_debt"),
+            inventory=balance.get("inventory"),
             cash_and_equivalents=balance.get("cash_and_equivalents"),
             net_ppe=balance.get("net_ppe"),
             retained_earnings=balance.get("retained_earnings"),

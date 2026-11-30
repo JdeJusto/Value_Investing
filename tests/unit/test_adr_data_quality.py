@@ -85,6 +85,7 @@ def test_convertible_debt_counts_as_noncurrent_debt():
         [
             _fact("Assets", 1_000.0),
             _fact("StockholdersEquity", 400.0),
+            _fact("DebtCurrent", 0.0),
             _fact("ConvertibleDebtNoncurrent", 55_861_000_000.0),
         ],
         bucket_year=2024,
@@ -110,13 +111,16 @@ def test_baba_shares_are_ads_not_ordinary(repo):
     assert 2_300_000_000 < shares < 2_600_000_000  # 19.47B ordinary / 8
 
 
-def test_baba_debt_is_converted_to_usd(repo):
+def test_baba_reported_noncurrent_debt_is_converted_to_usd(repo):
     rows = repo.get_best_available("BABA")
     row = rows[0]  # latest completed year, where convertible debt is non-zero
-    assert row.total_debt is not None
-    assert 1_000_000_000 < row.total_debt < 20_000_000_000  # CNY 55.9B → USD
+    assert row.long_term_debt is not None
+    assert 1_000_000_000 < row.long_term_debt < 20_000_000_000  # CNY 55.9B → USD
+    # The current portion is not reported for this year, so total debt is
+    # unknown rather than silently treated as equal to long-term debt.
+    assert row.total_debt is None
     assert row.stockholders_equity is not None
-    assert row.total_debt / row.stockholders_equity < 0.5
+    assert row.long_term_debt / row.stockholders_equity < 0.5
 
 
 def test_baba_historical_pe_uses_ads_eps(repo):

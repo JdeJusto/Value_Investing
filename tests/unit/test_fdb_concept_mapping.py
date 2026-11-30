@@ -220,17 +220,19 @@ def test_operating_expenses_wins_over_costs_and_expenses():
     assert income["operating_expense"] == 100.0
 
 
-def test_secured_debt_maps_to_total_debt():
-    """REIT mortgage/secured debt (COLD) fills total_debt when nothing else exists."""
+def test_secured_debt_is_preserved_as_long_term_debt():
+    """A non-current debt fact remains available without implying total debt."""
     normalized = FinancialDatabaseRepository()._normalize_financial_facts(
         [_fact("SecuredDebt", 3_792_123_000)]
     )
-    assert normalized["balance"]["total_debt"] == 3_792_123_000
+    assert normalized["balance"].get("total_debt") is None
+    assert normalized["balance"]["long_term_debt"] == 3_792_123_000
 
 
 def test_long_term_debt_wins_over_secured_debt():
     normalized = FinancialDatabaseRepository()._normalize_financial_facts(
         [
+            _fact("DebtCurrent", 0.0),
             _fact("LongTermDebt", 4_140_235_000),
             _fact("SecuredDebt", 3_792_123_000),
         ]
@@ -314,7 +316,10 @@ def test_unclassified_balance_sheet_receivable_and_payable_map():
 
 def test_long_term_debt_current_counts_toward_total_debt():
     normalized = FinancialDatabaseRepository()._normalize_financial_facts(
-        [_fact("LongTermDebtCurrent", 50_000)]
+        [
+            _fact("LongTermDebtCurrent", 50_000),
+            _fact("LongTermDebtNoncurrent", 0.0),
+        ]
     )
     assert normalized["balance"]["total_debt"] == 50_000
 
