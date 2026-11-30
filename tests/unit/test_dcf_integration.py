@@ -27,6 +27,7 @@ from backend.services.refresh_service import DCFConfig, load_dcf_config
 from backend.valuation.base import DCFResult
 from backend.valuation.dcf import INSUFFICIENT_DATA
 from cli.commands import analyze_full
+from cli.commands import dcf as dcf_command
 from scripts import daily_workflow
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -84,6 +85,7 @@ def _success_result(ticker="AAPL") -> DCFResult:
         growth_6_10=0.043,
         terminal_growth=0.025,
         shares_outstanding=15_000_000_000.0,
+        sensitivity={(0.08, 0.05): 150.0, (0.09, 0.06): 140.0},
     )
 
 
@@ -104,6 +106,25 @@ def _insufficient_result(ticker="F") -> DCFResult:
         reasons=["Negative FCF; DCF not applicable to cash-burning companies."],
         missing_inputs=["positive free cash flow"],
     )
+
+
+def test_dcf_json_payload_serializes_sensitivity_as_rows():
+    payload = dcf_command._json_payload(_success_result())
+
+    decoded = json.loads(json.dumps(payload))
+
+    assert decoded["sensitivity"] == [
+        {
+            "wacc": 0.08,
+            "growth_1_5": 0.05,
+            "intrinsic_value_per_share": 150.0,
+        },
+        {
+            "wacc": 0.09,
+            "growth_1_5": 0.06,
+            "intrinsic_value_per_share": 140.0,
+        },
+    ]
 
 
 def _analysis_dict():

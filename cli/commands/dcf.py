@@ -105,9 +105,23 @@ def _run(args):
     rows = repo.get_best_available(args.ticker)
     result = DCFValuation(assumptions).evaluate(args.ticker, rows, get_price_service())
     if args.json:
-        print(json.dumps(asdict(result), indent=2, default=str))
+        print(json.dumps(_json_payload(result), indent=2, default=str))
         return
     _render(result)
+
+
+def _json_payload(result):
+    """Return a JSON-safe result, representing tuple-keyed sensitivity as rows."""
+    payload = asdict(result)
+    payload["sensitivity"] = [
+        {
+            "wacc": wacc,
+            "growth_1_5": growth,
+            "intrinsic_value_per_share": value,
+        }
+        for (wacc, growth), value in sorted(result.sensitivity.items())
+    ]
+    return payload
 
 
 def _render(result):
