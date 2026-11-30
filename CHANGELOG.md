@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Fixed
+- **Capital ratios with distress/missing inputs**: ROE, P/B, D/E, ROIC and
+  CROIC now abstain on non-positive equity/capital or unreported debt instead
+  of presenting sign-inverted or fabricated values; negative equity also
+  triggers the screener debt-health cap.
 - **FDB balance-sheet completeness**: preserve reported inventory and
   non-current debt in normalized rows; do not publish `total_debt` when only
   one portion is reported, unless the filing provides an aggregate that

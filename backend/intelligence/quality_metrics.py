@@ -76,7 +76,7 @@ def multi_year_roic(rows: list[NormalizedFinancials]) -> list[float | None]:
 def roe(row: NormalizedFinancials) -> float | None:
     """Return on equity: net income / book equity."""
     eq = equity_of(row)
-    if row.net_income is None or not eq:
+    if row.net_income is None or eq is None or eq <= 0:
         return None
     return row.net_income / eq
 
@@ -332,7 +332,12 @@ def compute_quality_metrics(
         "positive_fcf_ratio": positive_fcf_ratio(rows),
         "fcf_growth": fcf_growth(rows),
         "debt_to_equity": (
-            last.total_debt / equity if last.total_debt is not None and equity else None
+            last.total_debt / equity
+            if last.total_debt is not None
+            and last.total_debt >= 0
+            and equity is not None
+            and equity > 0
+            else None
         ),
         "interest_coverage": interest,
         "debt_trend": debt_trend(rows),

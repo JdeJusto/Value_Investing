@@ -489,6 +489,15 @@ def test_health_cap_penalizes_high_debt():
     assert health_cap(high_debt) == LEVERAGED_DEBT_CAP
 
 
+def test_health_cap_penalizes_negative_equity_without_debt_ratio():
+    from backend.screener.ranking_engine import LEVERAGED_DEBT_CAP, health_cap
+
+    insolvent = _rank_dict("INSOLVENT", debt_to_equity=None)
+    insolvent["equity"] = -100.0
+
+    assert health_cap(insolvent) == LEVERAGED_DEBT_CAP
+
+
 def test_health_cap_penalizes_weak_coverage():
     from backend.screener.ranking_engine import (
         LEVERAGED_COVERAGE_CAP,

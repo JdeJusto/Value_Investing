@@ -229,7 +229,12 @@ def health_cap(item: dict) -> float:
     if fcf is not None and fcf < 0:
         caps.append(LEVERAGED_RANK_CAP)
     debt_equity = metrics.get("debt_to_equity")
-    if debt_equity is not None and debt_equity >= 1.5:
+    equity = item.get("equity")
+    if equity is None:
+        equity = metrics.get("equity")
+    if (equity is not None and equity <= 0) or (
+        debt_equity is not None and debt_equity >= 1.5
+    ):
         caps.append(LEVERAGED_DEBT_CAP)
     coverage = metrics.get("interest_coverage")
     if coverage is not None and coverage < 3.0:

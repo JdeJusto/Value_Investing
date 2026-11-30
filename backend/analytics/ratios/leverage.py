@@ -5,7 +5,12 @@ class PbCalculator(MetricCalculator):
     def calculate(
         self, market_cap: float | None = None, equity: float | None = None, **kwargs
     ) -> float | None:
-        if market_cap is not None and equity is not None and equity != 0:
+        if (
+            market_cap is not None
+            and market_cap >= 0
+            and equity is not None
+            and equity > 0
+        ):
             return market_cap / equity
         return None
 
@@ -55,7 +60,7 @@ class CroicCalculator(MetricCalculator):
         if (
             free_cash_flow is not None
             and invested_capital is not None
-            and invested_capital != 0
+            and invested_capital > 0
         ):
             return free_cash_flow / invested_capital
         return None
