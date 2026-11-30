@@ -638,6 +638,11 @@ def _run(args):
     if getattr(args, "methodology", None):
         _run_methodology_backtest(args)
         return
+    if not args.prices:
+        raise SystemExit(
+            "error: strategy mode requires --prices with real annual prices; "
+            "use --methodology for the point-in-time backtest"
+        )
     if args.top < 1:
         parser_error = "top must be >= 1"
         raise SystemExit(f"error: {parser_error}")
@@ -650,21 +655,32 @@ def _run(args):
     if rebalance_every < 1:
         raise SystemExit("error: --rebalance must be >= 1 in strategy mode")
     universe = build_universe(args.tickers)
-    prices = _load_prices(args.prices) if args.prices else {}
+    try:
+        prices = _load_prices(args.prices)
+    except OSError as exc:
+        raise SystemExit(f"error: could not read price file: {exc}") from None
+    if not prices:
+        raise SystemExit("error: price file contains no usable TICKER,YEAR,PRICE rows")
     snapshots_by_year = _build_snapshots(universe, args.years)
     snapshots = sort_snapshots(list(snapshots_by_year.values()))
 
-    if prices:
-        for snapshot in snapshots:
-            year = snapshot["year"]
-            for ticker, ticker_prices in prices.items():
-                prev = ticker_prices.get(year - 1) if year is not None else None
-                current = ticker_prices.get(year)
-                snapshot["prices"][ticker] = (prev, current)
-    else:
-        for snapshot in snapshots:
-            for ticker in snapshot["analyses"]:
-                snapshot["prices"][ticker] = (1.0, 1.0)
+    complete_price_pairs = 0
+    for snapshot in snapshots:
+        year = snapshot["year"]
+        snapshot["prices"] = {}
+        for ticker in snapshot["analyses"]:
+            ticker_prices = prices.get(ticker, {})
+            start = ticker_prices.get(year) if year is not None else None
+            end = ticker_prices.get(year + 1) if year is not None else None
+            snapshot["prices"][ticker] = (start, end)
+            if start is not None and end is not None and start > 0:
+                complete_price_pairs += 1
+
+    if complete_price_pairs == 0:
+        raise SystemExit(
+            "error: no complete price pairs overlap the backtest snapshots; "
+            "each return needs YEAR and YEAR+1 prices"
+        )
 
     print_header(
         f"Backtest {args.strategy}: {len(snapshots)} snapshots, "
@@ -716,6 +732,14 @@ def _run(args):
         ("Periods", str(result["periods"])),
     ]
     print_table([("Metric", 0), ("Value", 0)], metrics)
+    if result["missing_price_observations"]:
+        print(
+            yellow(
+                f"\n  Price coverage: {result['price_coverage']:.1%} "
+                f"({result['missing_price_observations']} selected ticker-periods "
+                "used a flat 0% return because prices were missing)."
+            )
+        )
 
     print(f"\n  {bold('Selection in the first period:')}")
     if not result["selected_first_period"]:
@@ -727,6 +751,4 @@ def _run(args):
         print(f"  - {green(ticker):<10} {label}")
 
     print()
-    if not prices:
-        print(dim("Without --prices: flat returns; it only measures selection."))
     print(green("Done."))

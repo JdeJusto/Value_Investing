@@ -14,17 +14,24 @@ RISK_FREE_RATE = 0.0
 def _period_return(snapshot: dict, selected: list[str]) -> float:
     """Equal-weighted return of ``selected`` within one snapshot."""
     value = 0.0
-    count = 0
+    if not selected:
+        return 0.0
     for ticker in selected:
         prices = snapshot.get("prices") or {}
         pair = prices.get(ticker)
-        if not pair or pair[0] is None or pair[1] is None or pair[0] == 0:
+        if (
+            not pair
+            or pair[0] is None
+            or pair[1] is None
+            or pair[0] <= 0
+            or pair[1] <= 0
+        ):
+            # Preserve the original equal weight: a missing price contributes
+            # a documented flat return rather than reallocating that weight to
+            # tickers that happen to have complete prices.
             continue
         value += pair[1] / pair[0] - 1.0
-        count += 1
-    if count == 0:
-        return 0.0
-    return value / count
+    return value / len(selected)
 
 
 def equity_curve(
@@ -91,6 +98,20 @@ def simulate(
     """Full backtest: equity curve plus headline metrics."""
     curve = equity_curve(snapshots, strategy, top_n, rebalance_every)
     returns = _period_returns(curve)
+    price_observations = 0
+    missing_price_observations = 0
+    for snapshot in snapshots:
+        for ticker in snapshot.get("_selected") or []:
+            price_observations += 1
+            pair = (snapshot.get("prices") or {}).get(ticker)
+            if (
+                not pair
+                or pair[0] is None
+                or pair[1] is None
+                or pair[0] <= 0
+                or pair[1] <= 0
+            ):
+                missing_price_observations += 1
     return {
         "periods": len(snapshots),
         "equity_curve": [round(v, 6) for v in curve],
@@ -98,5 +119,12 @@ def simulate(
         "max_drawdown": round(max_drawdown(curve), 6),
         "sharpe": sharpe(returns),
         "win_rate": win_rate(returns),
+        "price_observations": price_observations,
+        "missing_price_observations": missing_price_observations,
+        "price_coverage": (
+            (price_observations - missing_price_observations) / price_observations
+            if price_observations
+            else None
+        ),
         "selected_first_period": snapshots[0].get("_selected", []) if snapshots else [],
     }

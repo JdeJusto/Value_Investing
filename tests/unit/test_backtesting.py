@@ -194,7 +194,25 @@ class TestSimulator:
             },
         ]
         curve = equity_curve(snapshots, buffett_strategy, top_n=2, rebalance_every=1)
-        assert curve == [1.0, 1.1, 1.1]
+        # The missing position keeps its original weight as a flat return;
+        # the available holding is not implicitly renormalized to 100%.
+        assert curve == [1.0, 1.05, 1.05]
+
+    def test_run_backtest_reports_price_coverage(self):
+        snapshot = {
+            "year": 2024,
+            "analyses": {
+                "A": {"rank_score": 90},
+                "B": {"rank_score": 80},
+            },
+            "prices": {"A": (100.0, 110.0), "B": None},
+        }
+
+        result = run_backtest([snapshot], buffett_strategy, top_n=2)
+
+        assert result["price_observations"] == 2
+        assert result["missing_price_observations"] == 1
+        assert result["price_coverage"] == 0.5
 
     def test_cagr_and_metrics(self):
         curve = [1.0, 1.1, 1.21]

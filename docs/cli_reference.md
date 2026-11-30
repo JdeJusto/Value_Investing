@@ -605,7 +605,10 @@ Flags: `--monitoring-only` (only `MONITORING` items).
 Backtesting over yearly snapshots. Two modes:
 
 - **Strategy mode** (default): simulates an equal-weighted portfolio with
-  rebalancing every N years, using `--strategy {buffett,momentum}`.
+  rebalancing every N years, using `--strategy {buffett,momentum}`. Requires
+  `--prices`; each snapshot for year Y earns the forward return from the
+  supplied Y price to the Y+1 price. Missing price pairs are treated as flat
+  returns at their original portfolio weight and reported in price coverage.
 - **Methodology mode** (`--methodology`): re-evaluates a book methodology at
   every fiscal-year end using only the fundamentals known then, holds the
   selected verdict for one year and reports the verdict breakdown per year,
@@ -622,14 +625,14 @@ Flags:
 - `--universe UNIVERSE` (for `--methodology`, default `sp500`)
 - `--limit N` (max tickers for `--methodology`, default `25`)
 - `--years N`, `--top N` (default `5`), `--rebalance N` (default `1`)
-- `--prices FILE`: `TICKER,YEAR,PRICE` per line for real returns
+- `--prices FILE`: `TICKER,YEAR,PRICE` per line for strategy-mode returns
 - `--equal-weight`: legacy equal weighting (default is tier-weighted:
   STRONG 60 / BUY 30 / WEAK 10, re-scaled when a tier is empty)
 - `--json`: same payload as the rendered report (shape in Appendix)
 - positional `tickers` (optional)
 
 ```bash
-./vi backtest --strategy buffett --top 5
+./vi backtest --strategy buffett --top 5 --prices yearly-prices.csv
 ./vi backtest --methodology graham --years 5
 ./vi backtest --methodology buffett_classic --years 10 --limit 400
 ./vi backtest --methodology graham:AVOID --years 5 --equal-weight

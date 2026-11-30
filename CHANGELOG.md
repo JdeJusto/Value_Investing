@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- **Strategy backtest integrity**: require real annual prices, pair each FY
+  analysis with the following year's return, and preserve/report portfolio
+  weights when selected tickers lack a price observation.
 - **Sparse-history growth metrics**: revenue CAGR uses the fiscal-year span;
   FCF/debt trends require disjoint windows; YoY deltas skip fiscal-year gaps;
   missing FCF growth no longer scores as zero.
