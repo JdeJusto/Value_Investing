@@ -262,6 +262,24 @@ class TestNormalizeFiscalYearDedup:
         normalized = self._repo._normalize_financial_facts(facts)
         assert normalized["balance"]["total_debt"] == 5.115e9
 
+    def test_total_debt_including_current_maturities_is_not_double_counted(self):
+        facts = [
+            _fact(
+                "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+                2_700_000_000,
+                date(2025, 12, 31),
+            ),
+            _fact(
+                "LongTermDebtAndCapitalLeaseObligations",
+                2_700_000_000,
+                date(2025, 12, 31),
+            ),
+        ]
+
+        normalized = self._repo._normalize_financial_facts(facts)
+
+        assert normalized["balance"]["total_debt"] == 2_700_000_000
+
     def test_total_debt_sums_current_and_noncurrent_portions(self):
         # A filer with separate current and non-current tags gets both summed…
         facts = [
@@ -293,6 +311,21 @@ class TestNormalizeFiscalYearDedup:
         ]
         normalized = self._repo._normalize_financial_facts(facts)
         assert normalized["balance"]["total_debt"] == 8.5e9
+
+    def test_total_debt_date_ignores_later_cover_page_share_count(self):
+        facts = [
+            _fact("LongTermDebt", 7_773_000, date(2024, 4, 30)),
+            _fact("ShortTermBorrowings", 591_000, date(2024, 4, 30)),
+            _fact(
+                "EntityCommonStockSharesOutstanding",
+                20_000_000,
+                date(2024, 6, 11),
+            ),
+        ]
+
+        normalized = self._repo._normalize_financial_facts(facts)
+
+        assert normalized["balance"]["total_debt"] == 8_364_000
 
     def test_cash_falls_back_to_restricted_inclusive_concept(self):
         # BEN reports cash only under the restricted-inclusive tag; it must

@@ -338,9 +338,13 @@ DEBT_CURRENT_PRIORITY = [
     "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",
     "ShorttermBorrowings",
     "LongTermDebtAndCapitalLeaseObligationsCurrent",
-    "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
     # Current portion of long-term debt; last so a broader current-debt tag wins.
     "LongTermDebtCurrent",
+]
+# This XBRL concept is an aggregate that already includes current maturities.
+# It must not be added to the separate non-current tag for the same debt.
+DEBT_TOTAL_PRIORITY = [
+    "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
 ]
 DEBT_NONCURRENT_PRIORITY = [
     "LongTermDebtAndCapitalLeaseObligations",
@@ -363,6 +367,7 @@ DEBT_CURRENT_RANK = {
 DEBT_NONCURRENT_RANK = {
     concept: rank for rank, concept in enumerate(DEBT_NONCURRENT_PRIORITY)
 }
+DEBT_TOTAL_RANK = {concept: rank for rank, concept in enumerate(DEBT_TOTAL_PRIORITY)}
 
 BALANCE_SHEET_CONCEPTS = {
     # Total Assets

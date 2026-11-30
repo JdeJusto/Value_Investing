@@ -21,6 +21,7 @@ from backend.repositories.fdb_concept_mapping import (
     CASH_FLOW_CONCEPTS,
     DEBT_CURRENT_RANK,
     DEBT_NONCURRENT_RANK,
+    DEBT_TOTAL_RANK,
     INCOME_CONCEPT_RANK,
     INCOME_STATEMENT_CONCEPTS,
     _income_convention,
@@ -132,17 +133,20 @@ class NormalizationMixin:
 
         keyed.sort(key=lambda entry: entry[0][0], reverse=True)
         facts = [f for _, f in keyed]
-        # The newest balance-sheet comparative drives total-debt aggregation.
-        # Cover-page / as-of facts (e.g. EntityCommonStockSharesOutstanding,
-        # which post-dates the fiscal year end) are not part of the balance
-        # snapshot and must not lift MAX(): doing so would drop every balance
-        # line, leaving total debt empty.
+        # The newest debt comparative drives total-debt aggregation. Cover-page
+        # facts (e.g. EntityCommonStockSharesOutstanding, which post-dates the
+        # fiscal year end) and unrelated balance-sheet facts must not lift
+        # MAX(): doing so could drop the actual debt facts from the snapshot.
         max_pe = next(
             (
                 f.get("period_end")
                 for f in facts
                 if f.get("period_end") is not None
-                and f.get("concept") in BALANCE_SHEET_CONCEPTS
+                and (
+                    f.get("concept") in DEBT_CURRENT_RANK
+                    or f.get("concept") in DEBT_NONCURRENT_RANK
+                    or f.get("concept") in DEBT_TOTAL_RANK
+                )
             ),
             None,
         )
@@ -167,6 +171,7 @@ class NormalizationMixin:
         # (concept-priority single pick per portion, see DEBT_*_PRIORITY).
         debt_current = None
         debt_noncurrent = None
+        debt_total = None
 
         # Process each fact
         for fact in facts:
@@ -216,6 +221,11 @@ class NormalizationMixin:
                 ):
                     continue
                 if field_name == "total_debt":
+                    total_rank = DEBT_TOTAL_RANK.get(concept)
+                    if total_rank is not None:
+                        if debt_total is None or total_rank < debt_total[1]:
+                            debt_total = (value, total_rank)
+                        continue
                     cur_rank = DEBT_CURRENT_RANK.get(concept)
                     noncur_rank = DEBT_NONCURRENT_RANK.get(concept)
                     if cur_rank is not None and (
@@ -265,7 +275,9 @@ class NormalizationMixin:
 
         # Combine the current + non-current debt portions (single preferred tag
         # each) into total_debt. Absent both, the field stays unset.
-        if debt_current is not None or debt_noncurrent is not None:
+        if debt_total is not None:
+            balance_data["total_debt"] = debt_total[0]
+        elif debt_current is not None or debt_noncurrent is not None:
             balance_data["total_debt"] = (debt_current[0] if debt_current else 0.0) + (
                 debt_noncurrent[0] if debt_noncurrent else 0.0
             )
