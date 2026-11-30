@@ -18,7 +18,7 @@ from backend.alerts.triggers import (
     sell_warning_score_drop,
     trigger_label,
 )
-from backend.screener.ranking_engine import rank_score
+from backend.screener.ranking_engine import calibrated_rank, health_cap, rank_score
 from backend.screener.signals import (
     calibrate_trigger_thresholds,
     detect_trigger,
@@ -43,10 +43,15 @@ class Alert:
 
 
 def _buy_alert(
-    ticker: str, analysis: dict, thresholds: dict | None = None
+    ticker: str,
+    analysis: dict,
+    thresholds: dict | None = None,
+    rank: float | None = None,
 ) -> Alert | None:
-    rank = rank_score(analysis)
-    signal = generate_signal(analysis, rank, thresholds=thresholds)
+    effective_rank = (
+        rank if rank is not None else min(rank_score(analysis), health_cap(analysis))
+    )
+    signal = generate_signal(analysis, effective_rank, thresholds=thresholds)
     if signal["signal"] != "BUY":
         return None
     confidence = signal["confidence"]
@@ -87,13 +92,18 @@ def _sell_alert(
 
 
 def _trigger_alert(
-    ticker: str, analysis: dict, thresholds: dict | None = None
+    ticker: str,
+    analysis: dict,
+    thresholds: dict | None = None,
+    rank: float | None = None,
 ) -> Alert | None:
     trigger = trigger_label(detect_trigger(analysis, thresholds=thresholds))
     if trigger is None:
         return None
-    rank = rank_score(analysis)
-    confidence = "HIGH" if rank >= 75.0 else "MEDIUM"
+    effective_rank = (
+        rank if rank is not None else min(rank_score(analysis), health_cap(analysis))
+    )
+    confidence = "HIGH" if effective_rank >= 75.0 else "MEDIUM"
     return Alert(
         ticker=ticker,
         alert_type=TRIGGER_EVENT,
@@ -107,6 +117,7 @@ def evaluate_company(
     current: dict,
     previous: dict | None = None,
     thresholds: dict | None = None,
+    rank: float | None = None,
 ) -> list[Alert]:
     """All alerts for one company given its current (and past) state.
 
@@ -115,11 +126,11 @@ def evaluate_company(
     """
     alerts: list[Alert] = []
 
-    trigger = _trigger_alert(ticker, current, thresholds=thresholds)
+    trigger = _trigger_alert(ticker, current, thresholds=thresholds, rank=rank)
     if trigger is not None:
         alerts.append(trigger)
 
-    buy = _buy_alert(ticker, current, thresholds=thresholds)
+    buy = _buy_alert(ticker, current, thresholds=thresholds, rank=rank)
     if buy is not None:
         alerts.append(buy)
 
@@ -144,6 +155,20 @@ def run(
     """
     thresholds = calibrate_trigger_thresholds(analyses.values())
     alerts: list[Alert] = []
+    valid_analyses = {
+        ticker: current for ticker, current in analyses.items() if current is not None
+    }
+    # With a single analyzable company the cross-sectional percentile has no
+    # meaning (it would always land on 50), so fall back to the absolute
+    # rank_score instead of calibrated_rank.
+    if len(valid_analyses) <= 1:
+        ranks = {ticker: rank_score(current) for ticker, current in valid_analyses.items()}
+    else:
+        rank_pool = list(valid_analyses.values())
+        ranks = {
+            ticker: calibrated_rank(current, rank_pool)
+            for ticker, current in valid_analyses.items()
+        }
     for ticker, current in analyses.items():
         if current is None:
             continue
@@ -153,6 +178,7 @@ def run(
                 current,
                 previous.get(ticker) if previous else None,
                 thresholds=thresholds,
+                rank=ranks[ticker],
             )
         )
     return dedupe(alerts)

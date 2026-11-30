@@ -14,7 +14,7 @@ from backend.alerts import (
     trigger_label,
 )
 from backend.screener.ranking_engine import rank_score
-from backend.screener.signals import detect_trigger
+from backend.screener.signals import detect_trigger, generate_signal
 
 
 def make_analysis(total, confidence="HIGH", buffett=80, deltas=None):
@@ -66,6 +66,35 @@ class TestEvaluate:
         analysis = make_analysis(45, buffett=30)
         alerts = evaluate_company("AAPL", analysis)
         assert not any(a.alert_type == BUY_SIGNAL for a in alerts)
+
+    def test_buy_requires_buffett_floor(self):
+        analysis = make_analysis(95, buffett=45)
+
+        signal = generate_signal(analysis, rank=95)
+
+        assert signal["signal"] != "BUY"
+
+    def test_buy_requires_buffett_score_to_be_present(self):
+        analysis = make_analysis(95, buffett=None)
+
+        signal = generate_signal(analysis, rank=95)
+
+        assert signal["signal"] != "BUY"
+
+    def test_opportunity_buy_still_requires_composite_floor(self):
+        analysis = make_analysis(60, buffett=70)
+        analysis["opportunity"] = {"type": "SPECIAL_SITUATION"}
+
+        signal = generate_signal(analysis, rank=90)
+
+        assert signal["signal"] != "BUY"
+
+    def test_single_company_run_uses_absolute_rank_score(self):
+        # One company has no cross-section, so calibrated_rank is skipped and
+        # rank_score is used directly. A weak company must not BUY.
+        alerts = run({"AAPL": make_analysis(50, buffett=30)})
+
+        assert not any(alert.alert_type == BUY_SIGNAL for alert in alerts)
 
     def test_buy_signal_fires_on_low_confidence_with_stronger_bar(self):
         """LOW-confidence data can still BUY, but only above a higher bar
@@ -153,15 +182,15 @@ class TestRun:
 
     def test_run_skips_none_analyses(self):
         # Companies that could not be analyzed (insufficient data) have a
-        # None entry; the alert engine must skip them, not crash.
+        # None entry; the alert engine must skip them, not crash. With a single
+        # analyzable (weak) company there is no cross-section, so no BUY.
         analyses = {
-            "AAPL": make_analysis(85, buffett=82, deltas={"gross_margin_delta": 0.03}),
+            "AAPL": make_analysis(50, buffett=30),
             "XDATA": None,  # no analysis — regression: used to raise AttributeError
         }
         alerts = run(analyses)
-        # XDATA (None) is skipped, not crashed on; AAPL still emits alerts.
         assert "XDATA" not in [a.ticker for a in alerts]
-        assert [a.ticker for a in alerts] == ["AAPL", "AAPL"]
+        assert alerts == []
 
     def test_dedupe_first_wins(self):
         alerts = [

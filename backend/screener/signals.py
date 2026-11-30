@@ -204,6 +204,7 @@ def generate_signal(item: dict, rank: float, thresholds: dict | None = None) -> 
 
     reasons: list[str] = []
     is_opportunity = _opportunity_type(item) is not None
+    total_score = (item.get("composite_score") or {}).get("total_score", 0)
 
     if buffett is not None and buffett < AVOID_MAX_BUFFETT:
         signal = "AVOID"
@@ -213,6 +214,7 @@ def generate_signal(item: dict, rank: float, thresholds: dict | None = None) -> 
         and rank >= BUY_MIN_RANK
         and buffett is not None
         and buffett >= 50
+        and total_score >= BUY_MIN_TOTAL
         and confidence in ("HIGH", "MEDIUM")
     ):
         signal = "BUY"
@@ -220,7 +222,9 @@ def generate_signal(item: dict, rank: float, thresholds: dict | None = None) -> 
         reasons.append(f"rank {rank:.1f} above BUY threshold {BUY_MIN_RANK:.0f}")
     elif (
         rank >= BUY_MIN_RANK
-        and (item.get("composite_score") or {}).get("total_score", 0) >= BUY_MIN_TOTAL
+        and total_score >= BUY_MIN_TOTAL
+        and buffett is not None
+        and buffett >= 50
         and confidence in ("HIGH", "MEDIUM")
     ):
         signal = "BUY"
@@ -228,8 +232,7 @@ def generate_signal(item: dict, rank: float, thresholds: dict | None = None) -> 
     elif (
         # Confianza LOW: solo se compra con una barra mucho más exigente.
         rank >= BUY_MIN_RANK_LOW
-        and (item.get("composite_score") or {}).get("total_score", 0)
-        >= BUY_MIN_TOTAL_LOW
+        and total_score >= BUY_MIN_TOTAL_LOW
         and confidence == "LOW"
         and buffett is not None
         and buffett >= 50
