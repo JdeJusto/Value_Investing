@@ -31,8 +31,9 @@ jobs:
           cache-dependency-path: Pipfile.lock
 
       - name: Install Python dependencies
-        # This project has no pyproject.toml: the dependency set lives in
-        # Pipfile. pipenv install --dev needs libmagic1 on the runner.
+        # The dependency set lives in Pipfile/Pipfile.lock; tool config
+        # (coverage, ruff) lives in pyproject.toml. pipenv install --dev needs
+        # libmagic1 on the runner.
         run: |
           python -m pip install --upgrade pip
           sudo apt-get update && sudo apt-get install -y libmagic1

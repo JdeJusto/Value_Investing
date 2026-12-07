@@ -40,21 +40,17 @@ closed. This file now tracks what remains.
 
 ## Quality debt
 
-Measured 2026-10-14 (stability/precision sprint):
+Measured 2026-12-07 (maintenance sprint):
 
-- **Unit coverage: 73.3%** — `python -m pytest tests/unit --cov`, threshold
-  `fail_under = 70` in `pyproject.toml`. Files at 0%:
-  `backend/analytics/ratios/revenue_growth.py`,
-  `backend/domain/interfaces/cache.py`,
-  `backend/domain/interfaces/repository.py`,
-  `backend/providers/cache/memory.py`, `backend/repositories/financials.py`
-  and the `scripts/build_demo_*.py` generators.
-- **Pyright (basic): 73 errors / 12 warnings** on the narrowed scope
+- **Unit coverage: ~76%** — `python -m pytest tests/unit --cov`, threshold
+  `fail_under = 70` in `pyproject.toml`. `ui/` is now measured too (added to
+  `[tool.coverage.run] source`).
+- **Pyright (basic): 121 errors / 12 warnings** on the narrowed scope
   (`backend/services` + `backend/methodologies`, see `pyrightconfig.json`).
-  The full `backend` + `cli` + `scripts` scope reports 195 errors, so the
-  check is wired into CI as informational (`continue-on-error: true`) until
-  the debt is paid down. Hot spots: `backend/services/ui_adapter.py`,
-  `backend/services/yahoo_health.py`, `backend/services/price_service.py`.
+  CI compares against `pyright-baseline.json` and fails only on *new* errors
+  (the `continue-on-error: true` escape hatch was removed). Hot spots:
+  `backend/services/ui_adapter.py`, `backend/services/yahoo_health.py`,
+  `backend/services/price_service.py`.
 
 ## Closed in the v0.1.0 session (2026-09-30)
 

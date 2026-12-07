@@ -13,9 +13,10 @@ What the cleanup did, in order:
 2. **Documented boundary catch-alls**: `# noqa: BLE001` / `S110` / `S112`
    with the reason inline (providers, network, parser boundaries) — never a
    blanket noqa.
-3. **Config** (`ruff.toml`): `target-version = "py314"`, FastAPI
-   `Depends()`/`Query()`/... exempted from B008, and N999 ignored for the
-   numbered Streamlit pages.
+3. **Config** (`pyproject.toml` `[tool.ruff]`): `target-version = "py313"`,
+   `required-version = "==0.16.4"` (the pin freezes ruff's default rule set),
+   `extend-exclude = ["scripts_dev", ".venv", "node_modules"]`, and N999
+   ignored for the numbered Streamlit pages (`ui/pages/*.py`).
 4. **Two real bugs** found by F821 and fixed with tests: the Yahoo
    `get_wacc` undefined-name path (now the shared `compute_wacc`) and the
    missing `CompanyRepository` import in `app/cli.py`.
