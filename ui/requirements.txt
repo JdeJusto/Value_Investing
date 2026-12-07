@@ -8,10 +8,8 @@ psycopg2-binary>=2.9
 sqlparse>=0.5
 streamlit==1.66.0
 plotly>=6.0
-gitpython>=3.1.59
 httpx
 alembic
-asyncpg
 beautifulsoup4>=4.15
 lxml>=6.0
 rich>=14.0

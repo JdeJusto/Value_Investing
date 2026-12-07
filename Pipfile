@@ -19,10 +19,8 @@ streamlit = "*"
 # Charts (6-axis radar + 4 charts) in the Streamlit Scorecard tab. Pure Python
 # wheel, Streamlit-only; never imported by the CLI.
 plotly = ">=6.0"
-gitpython = ">=3.1.59"
 httpx = "*"
 alembic = "*"
-asyncpg = "*"
 beautifulsoup4 = ">=4.15"
 lxml = ">=6.0"
 # Terminal rendering (tables, panels, spinners) for the CLI. Pure Python, no
@@ -31,9 +29,6 @@ rich = ">=14.0"
 python-json-logger = "*"
 
 [dev-packages]
-black = ">=25.0"
-isort = ">=6.0"
-flake8 = ">=7.0"
 pytest = ">=8.0"
 alembic = ">=1.13"
 pytest-cov = "*"

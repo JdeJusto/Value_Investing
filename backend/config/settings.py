@@ -42,7 +42,7 @@ def get_database_url(sync: bool = False) -> str:
         )
     return os.getenv(
         "DATABASE_URL",
-        "postgresql+asyncpg://postgres:postgres@localhost:5432/value_investing",
+        "postgresql+psycopg2://postgres:postgres@localhost:5432/value_investing",
     )
 
 
