@@ -2,7 +2,20 @@
 
 ### Fixed (pending next release)
 
-## [0.37.3] - 2026-11-30
+## [0.37.4] - 2026-12-07
+
+### Changed
+- **Dependencies**: dropped unused `gitpython`/`asyncpg` and the legacy
+  `black`/`isort`/`flake8` dev-dependencies (ruff is the single formatter and
+  linter). `DATABASE_URL` default now points at `psycopg2` (the only driver the
+  app uses) instead of the unused `asyncpg`.
+- **Type debt**: narrowed None/operator errors in the methodology rules,
+  cutting pyright errors from 121 to 108 (baseline updated).
+
+### Fixed
+- **Lock pins**: re-pinned `pyarrow` to 25.0.1 and `websockets` to 16.1.1 after
+  a lock regeneration reintroduced the deferred majors.
+
 
 ### Fixed
 - **Real-database verification**: all 6 `tests/integration` tests pass against a
