@@ -213,7 +213,11 @@ class MarksMethodology(Methodology):
         net_debt_ebitda = _net_debt_to_ebitda(latest)
         coverage = _interest_coverage(latest)
         fcf = _free_cash_flow(latest)
-        fcf_yield = fcf / market_cap if fcf is not None and market_cap else None
+        fcf_yield = (
+            fcf / float(market_cap)
+            if fcf is not None and market_cap is not None
+            else None
+        )
         ev = _enterprise_value(latest, market_cap)
         ev_ebit = (
             ev / latest.ebit
@@ -255,8 +259,14 @@ class MarksMethodology(Methodology):
             net_debt_ebitda is not None and net_debt_ebitda > DANGER_NET_DEBT_TO_EBITDA
         )
         margin_of_safety_pass = (
-            is_meaningful_fcf_yield(fcf_yield) and fcf_yield >= MIN_FCF_YIELD
-        ) or (is_meaningful_ev_ebit(ev_ebit) and ev_ebit <= MAX_EV_EBIT)
+            fcf_yield is not None
+            and is_meaningful_fcf_yield(fcf_yield)
+            and fcf_yield >= MIN_FCF_YIELD
+        ) or (
+            ev_ebit is not None
+            and is_meaningful_ev_ebit(ev_ebit)
+            and ev_ebit <= MAX_EV_EBIT
+        )
         quality_pass = (
             avg_roic is not None
             and avg_roic >= MIN_AVG_ROIC

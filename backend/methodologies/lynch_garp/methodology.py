@@ -414,7 +414,7 @@ class LynchGARPMethodology(Methodology):
         start = profit[0].net_income
         end = profit[-1].net_income
         years = profit[-1].fiscal_year - profit[0].fiscal_year
-        if start <= 0 or end <= 0 or years <= 0:
+        if start is None or end is None or start <= 0 or end <= 0 or years <= 0:
             return None
         return (end / start) ** (1.0 / years) - 1.0
 

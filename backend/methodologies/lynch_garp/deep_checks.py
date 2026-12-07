@@ -157,9 +157,13 @@ def _earnings_cagr(rows: list[NormalizedFinancials], years: int = 5) -> float | 
         return None
     start, end = profit[0], profit[-1]
     span = end.fiscal_year - start.fiscal_year
-    if span <= 0 or start.net_income <= 0 or end.net_income <= 0:
+    start_income = start.net_income
+    end_income = end.net_income
+    if span <= 0 or start_income is None or end_income is None:
         return None
-    return (float(end.net_income) / float(start.net_income)) ** (1.0 / span) - 1.0
+    if start_income <= 0 or end_income <= 0:
+        return None
+    return (float(end_income) / float(start_income)) ** (1.0 / span) - 1.0
 
 
 def _revenue_cagr(rows: list[NormalizedFinancials], years: int = 5) -> float | None:
@@ -271,6 +275,8 @@ def _peg_below_1(rows, price, _market_cap, _category) -> WeightedResult:
             value=None,
             threshold=1.0,
         )
+    if peg is None:
+        return result(check, None, "no PEG value")
     return result(
         check,
         peg <= 1.0,

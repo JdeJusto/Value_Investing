@@ -426,9 +426,12 @@ def _pe_below_5y_average(rows, price, _dcf, prices, ticker) -> WeightedResult:
             past_price = getter(ticker, row.fiscal_year)
         except Exception:  # noqa: BLE001, S112 — a price miss is a data gap
             continue
-        if past_price is None or past_price <= 0:
+        if past_price is None:
             continue
-        historical.append(float(past_price) / eps)
+        past_price_value = float(past_price)
+        if past_price_value <= 0:
+            continue
+        historical.append(past_price_value / eps)
     if len(historical) < 3:
         return result(
             check,
