@@ -225,10 +225,17 @@ class FactsMixin:
 
     @staticmethod
     def _raw_max_fiscal_year(cur, company_id: str) -> int | None:
-        """Raw ``MAX(fiscal_year)`` fallback when the core layer is absent."""
+        """Raw ``MAX(fiscal_year)`` fallback when the core layer is absent.
+
+        Restricted to financial-statement namespaces: filings from other
+        namespaces (e.g. ``ffd`` fee data for 424B filings) also carry
+        ``fiscal_period = 'FY'`` and would otherwise move the "latest year"
+        past the newest real statements.
+        """
         cur.execute(
             "SELECT MAX(fiscal_year) AS max_fy FROM financial_facts "
-            "WHERE company_id = %s AND UPPER(fiscal_period) = 'FY'",
+            "WHERE company_id = %s AND UPPER(fiscal_period) = 'FY' "
+            "AND namespace IN ('us-gaap', 'ifrs-full')",
             (company_id,),
         )
         row = cur.fetchone()

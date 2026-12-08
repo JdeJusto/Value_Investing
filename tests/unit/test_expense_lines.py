@@ -29,6 +29,44 @@ def _line(lines, key):
     return next(line for line in lines if line.line_item == key)
 
 
+class _RecordingCursor:
+    def __init__(self, row):
+        self._row = row
+        self.sqls: list[str] = []
+
+    def execute(self, sql, params=()):
+        self.sqls.append(sql)
+
+    def fetchone(self):
+        return self._row
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class _RecordingRepo:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def _get_connection(self):
+        return self
+
+    def cursor(self):
+        return self._cursor
+
+
+def test_latest_fact_year_filters_to_financial_namespaces():
+    """ffd/other filing facts must not move the latest year past the statements."""
+    cursor = _RecordingCursor({"year": 2024})
+    service = ExpenseService(_RecordingRepo(cursor))
+
+    assert service._latest_fact_year("company-1") == 2024
+    assert "namespace IN ('us-gaap', 'ifrs-full')" in " ".join(cursor.sqls)
+
+
 def test_marketing_priority_prefers_marketing_over_advertising():
     facts = {
         "MarketingExpense": _fact("MarketingExpense", 20.0),

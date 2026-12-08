@@ -108,6 +108,14 @@ def _row(
 # ---------------------------------------------------------------------------
 
 
+def test_raw_max_fiscal_year_filters_to_financial_namespaces():
+    """The fallback anchor ignores non-statement namespaces (e.g. ffd)."""
+    cursor = _Cursor(one={"max_fy": 2024})
+
+    assert FactsMixin._raw_max_fiscal_year(cursor, "cid-1") == 2024
+    assert "namespace IN ('us-gaap', 'ifrs-full')" in cursor.sql
+
+
 def test_get_effective_year_uses_the_core_materialized_view(monkeypatch):
     cursor = _Cursor(one={"fiscal_year": 2024})
     repo = _repo(monkeypatch, cursor)

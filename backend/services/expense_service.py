@@ -184,6 +184,7 @@ class ExpenseService:
                     FROM financial_facts
                     WHERE company_id = %s
                       AND UPPER(fiscal_period) = 'FY'
+                      AND namespace IN ('us-gaap', 'ifrs-full')
                       AND value IS NOT NULL
                     """,
                     (company_id,),
