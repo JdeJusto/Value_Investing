@@ -8,6 +8,8 @@ from backend.repositories.financial_database_repository import (
     FinancialDatabaseRepository,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def test_shares_outstanding_comes_from_balance_sheet_concepts() -> None:
     """P/E and P/BV use the share count mapped from SEC balance-sheet facts."""

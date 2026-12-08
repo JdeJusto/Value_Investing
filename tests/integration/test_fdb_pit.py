@@ -15,6 +15,8 @@ from backend.repositories.financial_database_repository import (
     FinancialDatabaseRepository,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture(scope="module")
 def repo():

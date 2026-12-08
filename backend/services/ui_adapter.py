@@ -547,9 +547,7 @@ def screener_estimate(n_tickers: int, per_ticker: float | None = None) -> dict:
     """
     is_initial = per_ticker is None or per_ticker <= 0
     speed = (
-        DEFAULT_SCREENER_SECONDS_PER_TICKER
-        if is_initial
-        else float(per_ticker or 0.0)
+        DEFAULT_SCREENER_SECONDS_PER_TICKER if is_initial else float(per_ticker or 0.0)
     )
     seconds = speed * max(int(n_tickers), 0)
     if seconds < 120:

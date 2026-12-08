@@ -1032,7 +1032,7 @@ def _run(args) -> int:
     # universe/date automatically. A consensus failure must not discard the
     # daily screening, alerts, or report that already completed successfully.
     consensus_path = None
-    if not args.dry_run and not degraded:
+    if not args.dry_run and not (stage_skipped or json_fallback):
         try:
             from scripts.compute_consensus_rankings import main as compute_consensus
 
@@ -1058,10 +1058,8 @@ def _run(args) -> int:
                 logger.info("consensus updated: %s", consensus_path)
         except Exception:
             logger.exception("consensus update failed; daily report is preserved")
-    elif degraded:
-        logger.warning(
-            "degraded run: preserving existing consensus artifact"
-        )
+    elif stage_skipped or json_fallback:
+        logger.warning("degraded run: preserving existing consensus artifact")
     timings["consensus"] = time.time() - tick
     tick = time.time()
 
@@ -1199,7 +1197,9 @@ def _run(args) -> int:
         )
     elif getattr(args, "limit", None):
         existing = load_state(str(state_path)) if state_path.exists() else {}
-        existing_scores = existing.get("scores", {}) if isinstance(existing, dict) else {}
+        existing_scores = (
+            existing.get("scores", {}) if isinstance(existing, dict) else {}
+        )
         merged_scores = {**existing_scores, **trim_state(cache)}
         save_state(str(state_path), merged_scores)
         logger.info(

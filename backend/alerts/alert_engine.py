@@ -162,7 +162,9 @@ def run(
     # meaning (it would always land on 50), so fall back to the absolute
     # rank_score instead of calibrated_rank.
     if len(valid_analyses) <= 1:
-        ranks = {ticker: rank_score(current) for ticker, current in valid_analyses.items()}
+        ranks = {
+            ticker: rank_score(current) for ticker, current in valid_analyses.items()
+        }
     else:
         rank_pool = list(valid_analyses.values())
         ranks = {
