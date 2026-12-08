@@ -113,6 +113,14 @@ class ExpenseService:
             applicable = False
             reason = "not applicable for REITs"
 
+        core_values: dict[str, float | None] = {}
+        core_getter = getattr(repository, "get_expense_core", None)
+        if callable(core_getter):
+            try:
+                core_values = core_getter(symbol, int(year)) or {}
+            except Exception:  # noqa: BLE001 — optional FDB 0.5.0 columns
+                core_values = {}
+
         lines = build_expense_lines(
             symbol,
             int(year),
@@ -121,6 +129,7 @@ class ExpenseService:
             fx_rate=fx_rate,
             overrides=EXPENSE_OVERRIDES.get(symbol, {}),
             not_applicable_reason=reason or None,
+            core_values=core_values,
         )
         name = symbol
         getter = getattr(repository, "get_company_name", None)

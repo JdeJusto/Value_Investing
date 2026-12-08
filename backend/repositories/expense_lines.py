@@ -26,6 +26,15 @@ EXPENSE_LINE_MAP: dict[str, tuple[str, ...]] = {
     "depreciation": ("DepreciationDepletionAndAmortization",),
 }
 
+#: Canonical line -> FDB ``core_financials`` column (v0.5.0). Lines without a
+#: column keep reading the raw XBRL tags in :data:`EXPENSE_LINE_MAP`.
+CORE_FIELD_BY_LINE: dict[str, str] = {
+    "marketing": "advertising_expense",
+    "r_and_d": "research_development",
+    "sga": "sga",
+    "depreciation": "depreciation_amortization",
+}
+
 #: Display labels, in table order.
 EXPENSE_LINE_LABELS: dict[str, str] = {
     "marketing": "Marketing / advertising",
@@ -81,15 +90,19 @@ def build_expense_lines(
     fx_rate: float | None = None,
     overrides: dict[str, str | float | None] | None = None,
     not_applicable_reason: str | None = None,
+    core_values: dict[str, float | None] | None = None,
 ) -> list[ExpenseLine]:
     """Pure assembly of the canonical lines from ``{concept: fact}``.
 
     ``fx_rate`` converts a non-USD monetary value to USD (the rate implied by
     core revenue). A missing rate leaves the value undisclosed, never mixed
     with USD. ``overrides`` may force a tag, a verified numeric value, or
-    ``None`` (not disclosed).
+    ``None`` (not disclosed). ``core_values`` are FDB's already-normalized
+    ``core_financials`` columns; when present they win over raw tag reads
+    (single source of truth), and the raw tags remain the fallback.
     """
     overrides = overrides or {}
+    core_values = core_values or {}
     lines: list[ExpenseLine] = []
     fx = fx_rate if fx_rate and fx_rate > 0 else None
     for line_item in EXPENSE_LINE_ORDER:
@@ -133,6 +146,22 @@ def build_expense_lines(
                     label=label,
                     value=float(override),
                     source=f"override:{ticker}",
+                    is_disclosed=True,
+                )
+            )
+            continue
+
+        core_field = CORE_FIELD_BY_LINE.get(line_item)
+        core_value = core_values.get(core_field) if core_field else None
+        if core_value is not None:
+            lines.append(
+                ExpenseLine(
+                    ticker=ticker,
+                    fiscal_year=fiscal_year,
+                    line_item=line_item,
+                    label=label,
+                    value=abs(float(core_value)),
+                    source=f"core_financials:{core_field}",
                     is_disclosed=True,
                 )
             )

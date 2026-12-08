@@ -58,6 +58,47 @@ class _RecordingRepo:
         return self._cursor
 
 
+def test_core_financials_value_wins_over_raw_tag():
+    """FDB 0.5.0 core_financials is the source of truth when present."""
+    lines = build_expense_lines(
+        "T",
+        2025,
+        {"AdvertisingExpense": _fact("AdvertisingExpense", 100.0)},
+        core_values={"advertising_expense": 120.0},
+    )
+
+    marketing = _line(lines, "marketing")
+    assert marketing.value == 120.0
+    assert marketing.source == "core_financials:advertising_expense"
+
+
+def test_raw_tag_is_the_fallback_when_core_value_is_none():
+    lines = build_expense_lines(
+        "T",
+        2025,
+        {"AdvertisingExpense": _fact("AdvertisingExpense", 100.0)},
+        core_values={"advertising_expense": None},
+    )
+
+    marketing = _line(lines, "marketing")
+    assert marketing.value == 100.0
+    assert marketing.source == "us-gaap:AdvertisingExpense"
+
+
+class _CoreRepo(_RecordingRepo):
+    def get_expense_core(self, ticker, fiscal_year):
+        return {"advertising_expense": 42.0}
+
+
+def test_service_reads_expense_core_from_the_repository():
+    cursor = _RecordingCursor({"year": 2024})
+    service = ExpenseService(_CoreRepo(cursor))
+
+    core = service._repo().get_expense_core("KO", 2024)
+
+    assert core["advertising_expense"] == 42.0
+
+
 def test_latest_fact_year_filters_to_financial_namespaces():
     """ffd/other filing facts must not move the latest year past the statements."""
     cursor = _RecordingCursor({"year": 2024})

@@ -364,6 +364,34 @@ class FinancialDatabaseRepository(
             return None
         return dict(row) if row is not None and hasattr(row, "keys") else None
 
+    def get_expense_core(self, ticker: str, fiscal_year: int) -> dict:
+        """v0.5.0 expense/detail lines from ``core_financials``, or ``{}``.
+
+        Kept separate from :meth:`get_core_financials` so a database that
+        predates FDB 0.5.0 (no such columns) only loses these optional lines
+        instead of breaking the canonical core read. Values are the USD
+        columns (same currency as every other core field).
+        """
+        company_id = self._get_company_id_by_ticker(ticker)
+        if not company_id:
+            return {}
+        sql = """SELECT cf.advertising_expense_usd AS advertising_expense,
+                        cf.research_development_usd AS research_development,
+                        cf.sga_usd AS sga,
+                        cf.depreciation_amortization_usd AS depreciation_amortization,
+                        cf.long_term_debt_usd AS long_term_debt
+                 FROM core_financials cf
+                 WHERE cf.company_id = %s AND cf.fiscal_year = %s
+                 ORDER BY cf.period_end DESC LIMIT 1"""
+        try:
+            with self._get_connection().cursor() as cur:
+                cur.execute(sql, [company_id, int(fiscal_year)])
+                row = cur.fetchone()
+        except (psycopg2.Error, KeyError, TypeError, ValueError):
+            logger.debug("expense core read unavailable", exc_info=True)
+            return {}
+        return dict(row) if row is not None and hasattr(row, "keys") else {}
+
     def get_core_financials_batch(
         self, tickers: list[str], fiscal_year: int | None = None
     ) -> dict[str, dict]:
