@@ -22,6 +22,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any, cast
 
 
 class _LazyModuleProxy:
@@ -343,12 +344,14 @@ class PriceService:
             )
         if isinstance(info, dict) and info:
             self._set_cached(key, info)
-        return info
+        return cast(dict, info)
 
     # ------------------------------------------------------------------
     # cache helpers
     # ------------------------------------------------------------------
-    def _get_cached(self, key: str):
+    def _get_cached(self, key: str) -> Any:
+        # The cache holds heterogeneous values (prices, snapshots, DataFrames);
+        # each caller narrows/validates the value it expects.
         entry = self._cache.get(key)
         if entry is None:
             return None
@@ -1344,10 +1347,10 @@ def get_price_service() -> PriceService:
         from backend.services.demo_mode import DemoPriceService, is_demo
 
         _PRICE_SERVICE = DemoPriceService() if is_demo() else PriceService()
-    return _PRICE_SERVICE
+    return cast(PriceService, _PRICE_SERVICE)
 
 
-_PRICE_SERVICE: PriceService | None = None
+_PRICE_SERVICE: Any = None
 
 
 if __name__ == "__main__":

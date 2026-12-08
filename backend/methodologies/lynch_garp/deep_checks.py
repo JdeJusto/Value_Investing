@@ -176,9 +176,13 @@ def _revenue_cagr(rows: list[NormalizedFinancials], years: int = 5) -> float | N
     ]
     oldest = window[-1]
     span = newest.fiscal_year - oldest.fiscal_year
-    if span <= 0:
+    newest_revenue = newest.revenue
+    oldest_revenue = oldest.revenue
+    if span <= 0 or newest_revenue is None or oldest_revenue is None:
         return None
-    return (float(newest.revenue) / float(oldest.revenue)) ** (1.0 / span) - 1.0
+    if newest_revenue <= 0 or oldest_revenue <= 0:
+        return None
+    return (newest_revenue / oldest_revenue) ** (1.0 / span) - 1.0
 
 
 def _pe(
@@ -633,7 +637,7 @@ def _cyclical_position(rows, price, _market_cap, category) -> WeightedResult:
     if pe is None or not is_meaningful_pe(pe):
         return result(check, None, "P/E not meaningful for a cyclical")
     inv_growth, revenue_growth = _inventory_vs_revenue(rows)
-    if inv_growth is None:
+    if inv_growth is None or revenue_growth is None:
         inventory_ok = True
         inventory_detail = "inventory not reported"
     else:

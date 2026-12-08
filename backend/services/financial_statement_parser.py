@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 #: Bump when the parser logic changes in a way that alters the output; every
@@ -440,16 +441,19 @@ def _read_statement_cache(path: Path) -> Statement | None:
         statement_type = StatementType(payload["statement_type"])
     except (KeyError, ValueError):
         return None
-    record = type("_R", (), {})()
-    record.filing_date = (
-        date.fromisoformat(payload["filing_date"])
-        if payload.get("filing_date")
-        else None
+    record = SimpleNamespace(
+        filing_date=(
+            date.fromisoformat(payload["filing_date"])
+            if payload.get("filing_date")
+            else None
+        ),
+        period_of_report=(
+            date.fromisoformat(payload["period_end"])
+            if payload.get("period_end")
+            else None
+        ),
+        form_type=payload.get("form_type"),
     )
-    record.period_of_report = (
-        date.fromisoformat(payload["period_end"]) if payload.get("period_end") else None
-    )
-    record.form_type = payload.get("form_type")
     return _statement_from_payload(payload, statement_type, record)
 
 

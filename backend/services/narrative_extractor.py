@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 #: Narrative-only cache version. Kept separate from the statement parser's
@@ -353,16 +354,19 @@ def _read_section_cache(path: Path) -> NarrativeSection | None:
         return None
     if int(payload.get("version", 0)) != NARRATIVE_PARSER_VERSION:
         return None
-    record = type("_R", (), {})()
-    record.filing_date = (
-        date.fromisoformat(payload["filing_date"])
-        if payload.get("filing_date")
-        else None
+    record = SimpleNamespace(
+        filing_date=(
+            date.fromisoformat(payload["filing_date"])
+            if payload.get("filing_date")
+            else None
+        ),
+        period_of_report=(
+            date.fromisoformat(payload["period_end"])
+            if payload.get("period_end")
+            else None
+        ),
+        form_type=payload.get("form_type"),
     )
-    record.period_of_report = (
-        date.fromisoformat(payload["period_end"]) if payload.get("period_end") else None
-    )
-    record.form_type = payload.get("form_type")
     try:
         section_type = SectionType(payload["section_type"])
     except (KeyError, ValueError):

@@ -164,9 +164,13 @@ def _revenue_cagr(rows: list[NormalizedFinancials], years: int = 5) -> float | N
     ]
     oldest = window[-1]
     span = newest.fiscal_year - oldest.fiscal_year
-    if span <= 0:
+    newest_revenue = newest.revenue
+    oldest_revenue = oldest.revenue
+    if span <= 0 or newest_revenue is None or oldest_revenue is None:
         return None
-    return (float(newest.revenue) / float(oldest.revenue)) ** (1.0 / span) - 1.0
+    if newest_revenue <= 0 or oldest_revenue <= 0:
+        return None
+    return (newest_revenue / oldest_revenue) ** (1.0 / span) - 1.0
 
 
 def _pe_series(
