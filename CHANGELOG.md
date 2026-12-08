@@ -2,6 +2,27 @@
 
 ### Fixed (pending next release)
 
+## [0.38.0] - 2026-12-08
+
+### Fixed
+- **Latest FY reader ignores non-statement namespaces**: `expense_service.py`
+  and `facts_mixin.py` now restrict the latest fiscal year to
+  `namespace IN ('us-gaap', 'ifrs-full')`. Fee data (`ffd`) and other filing
+  namespaces were pushing the "latest year" past the newest real statements
+  (589 of 6,897 companies had a newer non-statement FY).
+
+### Changed
+- **Expense service reads FDB `core_financials` first**: `advertising_expense`,
+  `research_development`, `sga` and `depreciation_amortization` now come from
+  FDB's normalized columns (source of truth), with the raw XBRL tag mapping
+  kept as fallback for anything FDB does not cover yet.
+- **Requires FDB 0.5.0+** for the new columns; older FDB versions keep working
+  through the tag fallback (the optional read degrades to `{}`).
+
+### Notes
+- Field-level coverage in the 15-company sample rose from 26.9 to 43.5
+  resolved fields per company (+61%) after FDB 0.5.0.
+
 ## [0.37.6] - 2026-12-08
 
 ### Changed
