@@ -117,7 +117,8 @@ class ExpenseService:
         core_getter = getattr(repository, "get_expense_core", None)
         if callable(core_getter):
             try:
-                core_values = core_getter(symbol, int(year)) or {}
+                raw_core = core_getter(symbol, int(year))
+                core_values = dict(raw_core) if isinstance(raw_core, dict) else {}
             except Exception:  # noqa: BLE001 — optional FDB 0.5.0 columns
                 core_values = {}
 
@@ -135,7 +136,7 @@ class ExpenseService:
         getter = getattr(repository, "get_company_name", None)
         if callable(getter):
             try:
-                name = getter(symbol) or symbol
+                name = str(getter(symbol) or symbol)
             except Exception:  # noqa: BLE001 — the name is cosmetic
                 name = symbol
         note = ""

@@ -2,6 +2,13 @@
 
 ### Fixed (pending next release)
 
+## [0.38.1] - 2026-12-08
+
+### Fixed
+- **Typed expense core read**: the optional `core_financials` read narrows
+  to `dict` and the company name to `str`, so pyright stays at 56 errors
+  (baseline updated from 57).
+
 ## [0.38.0] - 2026-12-08
 
 ### Fixed
