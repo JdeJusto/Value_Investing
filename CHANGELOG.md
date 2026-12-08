@@ -2,6 +2,17 @@
 
 ### Fixed (pending next release)
 
+## [0.37.5] - 2026-12-08
+
+### Changed
+- **Type debt**: cast `RealDictRow` query results to `dict` in the FDB gateway
+  and narrow an optional float in the UI adapter, cutting pyright errors from
+  108 to 88 (baseline updated).
+
+### Verified
+- **UI coverage**: `ui/` is now part of the coverage source; the full suite
+  runs 3,112 tests with 76.63% total coverage (above the 70% threshold).
+
 ## [0.37.4] - 2026-12-07
 
 ### Changed
