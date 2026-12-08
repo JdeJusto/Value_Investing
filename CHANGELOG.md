@@ -2,6 +2,14 @@
 
 ### Fixed (pending next release)
 
+## [0.37.6] - 2026-12-08
+
+### Changed
+- **Type debt**: replaced dynamic `type("_R", (), {})()` cache records with
+  `SimpleNamespace`, typed the heterogeneous price cache as `Any`, and added
+  None guards in the Lynch/Marks revenue CAGR. Pyright errors drop from 88 to
+  57 (baseline updated).
+
 ## [0.37.5] - 2026-12-08
 
 ### Changed
