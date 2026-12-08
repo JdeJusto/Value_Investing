@@ -100,7 +100,8 @@ class FdbGateway:
                 """,
                 (lookup,),
             )
-            for row in cur.fetchall():
+            for raw in cur.fetchall():
+                row = dict(raw)
                 t = str(row["ticker"]).upper()
                 if t in out and out[t][0] is None:
                     out[t] = (str(row["company_id"]), str(row["cik"]), None)
@@ -127,10 +128,10 @@ class FdbGateway:
                     """,
                     (ids,),
                 )
-                by_id = {
-                    str(row["company_id"]): row["last_ingested"]
-                    for row in cur.fetchall()
-                }
+                by_id = {}
+                for raw in cur.fetchall():
+                    row = dict(raw)
+                    by_id[str(row["company_id"])] = row["last_ingested"]
                 for ticker, (cid, cik, _) in out.items():
                     if cid in by_id and by_id[cid] is not None:
                         out[ticker] = (cid, cik, by_id[cid])
@@ -165,6 +166,7 @@ class FdbGateway:
             return None
         if not row:
             return None
+        row = dict(row)
         return str(row["company_id"]), str(row["cik"])
 
     def stale_companies(
@@ -257,7 +259,10 @@ class FdbGateway:
                 row = cur.fetchone()
         except Exception:  # noqa: BLE001 — boundary catch-all (external libs/network raise many types)
             return None
-        if not row or row["last_ingested"] is None:
+        if not row:
+            return None
+        row = dict(row)
+        if row["last_ingested"] is None:
             return None
         value = row["last_ingested"]
         if isinstance(value, _dt.datetime):
