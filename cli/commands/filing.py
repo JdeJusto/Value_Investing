@@ -12,7 +12,19 @@ import webbrowser
 from argparse import Namespace
 
 from backend.app.cli import add_demo_argument
-from cli.formatters import red
+from cli.formatters import dim, print_header, print_key_value, red
+
+#: Sections the FDB extractor can produce for 10-K/20-F filings.
+SECTION_KEYS = (
+    "business",
+    "risk_factors",
+    "properties",
+    "legal_proceedings",
+    "mda",
+    "market_risk",
+    "financial_statements",
+    "controls",
+)
 
 
 def register(subparsers):
@@ -40,6 +52,25 @@ def register(subparsers):
     _add_target_args(url_p)
     add_demo_argument(url_p)
     url_p.set_defaults(func=_url)
+
+    section_p = sub.add_parser(
+        "section",
+        help="Print an extracted 10-K/20-F section (MD&A, risk factors, ...)",
+        description=(
+            "Read a section extracted from the latest 10-K/20-F of a ticker "
+            "(FDB 0.6.0 filing_sections)."
+        ),
+    )
+    section_p.add_argument("ticker", help="Ticker (e.g. AAPL)")
+    section_p.add_argument("section", choices=SECTION_KEYS, help="Section to print")
+    section_p.add_argument(
+        "--year", type=int, default=None, help="Fiscal year of the filing"
+    )
+    section_p.add_argument(
+        "--json", action="store_true", help="Print the section metadata as JSON"
+    )
+    add_demo_argument(section_p)
+    section_p.set_defaults(func=_section)
 
 
 def _add_target_args(parser) -> None:
@@ -158,4 +189,58 @@ def _url(args: Namespace) -> int:
         print(red("Could not build the EDGAR URL for this filing."), file=sys.stderr)
         return 2
     print(url)
+    return 0
+
+
+def _section(args: Namespace) -> int:
+    import json as _json
+
+    from backend.app.cli import build_financial_repository
+
+    ticker = (args.ticker or "").strip().upper()
+    repo = build_financial_repository()
+    getter = getattr(repo, "get_latest_filing_section", None)
+    if not callable(getter):
+        print(
+            red(
+                "This data source does not provide filing sections "
+                "(requires Financial-DataBase 0.6.0+)."
+            ),
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        section = getter(ticker, args.section, args.year)
+    except Exception as exc:  # noqa: BLE001 — CLI boundary
+        print(red(f"Could not read filing sections: {exc}"), file=sys.stderr)
+        return 2
+    if section is None:
+        year_note = f" for FY{args.year}" if args.year else ""
+        print(
+            f"{ticker}: no extracted '{args.section}' section{year_note}. "
+            "Run the FDB extraction first (scripts.extract_filing_sections).",
+            file=sys.stderr,
+        )
+        return 2
+
+    if args.json:
+        print(_json.dumps(section, indent=2, default=str))
+        return 0
+
+    print_header(
+        f"{section['section_label']} · {ticker} · {section['form']} "
+        f"({section['filing_date']})"
+    )
+    print_key_value("Accession", section["accession_number"])
+    print_key_value("Item", section.get("item_code") or "N/A")
+    print_key_value("Characters", f"{section['char_count']:,}")
+    print_key_value("sha256", section["content_hash"])
+    print_key_value(
+        "Parser",
+        f"{section['parser_name']} {section.get('parser_version') or ''}".strip(),
+    )
+    print()
+    print(section["text_content"])
+    print()
+    print(dim("Source: Financial-DataBase filing_sections (extracted from EDGAR)."))
     return 0

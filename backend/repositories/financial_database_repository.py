@@ -392,6 +392,48 @@ class FinancialDatabaseRepository(
             return {}
         return dict(row) if row is not None and hasattr(row, "keys") else {}
 
+    def get_filing_sections(
+        self, ticker: str, fiscal_year: int | None = None
+    ) -> list[dict]:
+        """Extracted filing sections (FDB 0.6.0), newest filing first.
+
+        Returns ``[]`` when the tables are absent (older FDB) or the ticker
+        has no extracted sections. Full text is included for CLI/UI display.
+        """
+        company_id = self._get_company_id_by_ticker(ticker)
+        if not company_id:
+            return []
+        sql = """SELECT fs.accession_number, fi.filing_date, fi.form,
+                        fs.section_key, fs.section_label, fs.item_code,
+                        fs.text_content, fs.char_count, fs.content_hash,
+                        fs.parser_name, fs.parser_version
+                 FROM filing_sections fs
+                 JOIN filings fi ON fi.accession_number = fs.accession_number
+                 WHERE fi.company_id = %s"""
+        params: list = [company_id]
+        if fiscal_year is not None:
+            sql += " AND fi.fiscal_year = %s"
+            params.append(int(fiscal_year))
+        sql += """ ORDER BY fi.filing_date DESC, fs.item_code NULLS LAST,
+                         fs.section_key"""
+        try:
+            with self._get_connection().cursor() as cur:
+                cur.execute(sql, params)
+                rows = cur.fetchall()
+        except (psycopg2.Error, KeyError, TypeError, ValueError):
+            logger.debug("filing sections unavailable", exc_info=True)
+            return []
+        return [dict(row) for row in rows if hasattr(row, "keys")]
+
+    def get_latest_filing_section(
+        self, ticker: str, section_key: str, fiscal_year: int | None = None
+    ) -> dict | None:
+        """Newest extracted section of one kind for a ticker, or ``None``."""
+        for section in self.get_filing_sections(ticker, fiscal_year):
+            if section.get("section_key") == section_key:
+                return section
+        return None
+
     def get_core_financials_batch(
         self, tickers: list[str], fiscal_year: int | None = None
     ) -> dict[str, dict]:

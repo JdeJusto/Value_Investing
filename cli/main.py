@@ -179,4 +179,7 @@ def main():
         from backend.services.demo_mode import enable_demo
 
         enable_demo()
-    args.func(args)
+    result = args.func(args)
+    # Commands may return an exit code (refresh, filing); None means success.
+    if isinstance(result, int) and result:
+        raise SystemExit(result)

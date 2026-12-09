@@ -108,6 +108,38 @@ def _row(
 # ---------------------------------------------------------------------------
 
 
+def test_get_filing_sections_maps_rows(monkeypatch):
+    cursor = _Cursor(
+        many=[
+            {
+                "accession_number": "0000320193-25-000079",
+                "section_key": "risk_factors",
+                "section_label": "Item 1A - Risk Factors",
+                "text_content": "text",
+                "char_count": 4,
+            }
+        ]
+    )
+    repo = _repo(monkeypatch, cursor)
+
+    sections = repo.get_filing_sections("AAPL")
+
+    assert sections[0]["section_key"] == "risk_factors"
+    assert "filing_sections" in cursor.sql
+
+
+def test_get_filing_sections_degrades_to_empty_on_db_error(monkeypatch):
+    import psycopg2
+
+    cursor = _Cursor(
+        error=psycopg2.ProgrammingError("relation filing_sections does not exist")
+    )
+    repo = _repo(monkeypatch, cursor)
+
+    assert repo.get_filing_sections("AAPL") == []
+    assert repo.get_latest_filing_section("AAPL", "mda") is None
+
+
 def test_raw_max_fiscal_year_filters_to_financial_namespaces():
     """The fallback anchor ignores non-statement namespaces (e.g. ffd)."""
     cursor = _Cursor(one={"max_fy": 2024})
