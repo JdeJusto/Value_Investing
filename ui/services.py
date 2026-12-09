@@ -44,6 +44,21 @@ def load_filings(ticker: str):
 
 
 @st.cache_data(ttl=3600)
+def load_filing_sections(ticker: str) -> list[dict]:
+    """Cached extracted sections (FDB 0.6.0); empty when unavailable."""
+    from backend.app.cli import build_financial_repository
+
+    repo = build_financial_repository()
+    getter = getattr(repo, "get_filing_sections", None)
+    if not callable(getter):
+        return []
+    try:
+        return getter(ticker) or []
+    except Exception:  # noqa: BLE001 — optional data, never break the page
+        return []
+
+
+@st.cache_data(ttl=3600)
 def load_fundamentals(ticker: str):
     """Cached fundamentals for one ticker (DB read only, nothing persisted)."""
     rows = build_financial_repository().get_best_available(

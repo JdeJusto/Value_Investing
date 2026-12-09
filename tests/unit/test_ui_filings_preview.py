@@ -86,3 +86,31 @@ def test_tab_renders_the_demo_filings_table(monkeypatch):
     ]
     assert frames, "the filings table must render in demo mode"
     assert frames[0]["Accession"].str.len().min() >= 15
+
+
+def test_extracted_sections_block_renders(monkeypatch):
+    from ui import services
+
+    monkeypatch.setattr(
+        services,
+        "load_filing_sections",
+        lambda ticker: [
+            {
+                "accession_number": "0000320193-25-000079",
+                "filing_date": date(2025, 10, 31),
+                "form": "10-K",
+                "section_key": "risk_factors",
+                "section_label": "Item 1A - Risk Factors",
+                "item_code": "1A",
+                "text_content": "Item 1A. Risk Factors ...",
+                "char_count": 28,
+                "content_hash": "abc123",
+                "parser_name": "edgartools",
+                "parser_version": "6.5.0",
+            }
+        ],
+    )
+    at = _run(monkeypatch)
+    assert not at.exception, at.exception
+    captions = " ".join(caption.value for caption in at.caption)
+    assert "sha256 abc123" in captions

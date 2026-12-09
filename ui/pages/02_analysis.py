@@ -39,6 +39,7 @@ from ui._shared import (
 )
 from ui.services import (
     get_price_service,
+    load_filing_sections,
     load_filings,
     load_financial_timeseries,
     load_fundamentals,
@@ -418,6 +419,36 @@ def _filings(ticker: str) -> None:
             )
         },
     )
+
+    with st.expander("Extracted sections (FDB 0.6.0)", expanded=False):
+        sections = load_filing_sections(ticker)
+        if not sections:
+            st.caption(
+                "No extracted sections for this ticker yet. Run the FDB "
+                "extraction (scripts.extract_filing_sections) first."
+            )
+        else:
+            options = {
+                f"{s['section_key']} · {s['form']} {s['filing_date']} "
+                f"({s['char_count']:,} chars)": s
+                for s in sections
+            }
+            choice = st.selectbox(
+                "Section", list(options), key=f"filing_section_{ticker}"
+            )
+            section = options[choice]
+            st.caption(
+                f"Accession {section['accession_number']} · "
+                f"sha256 {section['content_hash'][:16]}… · "
+                f"parser {section['parser_name']}"
+            )
+            st.text_area(
+                "Text",
+                section["text_content"],
+                height=360,
+                disabled=True,
+                key=f"filing_section_text_{ticker}",
+            )
 
     selected = getattr(getattr(event, "selection", None), "rows", [])
     if selected:
