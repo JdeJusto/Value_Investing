@@ -2,6 +2,25 @@
 
 ### Fixed (pending next release)
 
+## [0.39.0] - 2026-12-09
+
+### Added
+- **`vi filing section <ticker> <section>`**: prints a section extracted by
+  Financial-DataBase from the latest 10-K/20-F (`business`, `risk_factors`,
+  `properties`, `legal_proceedings`, `mda`, `market_risk`,
+  `financial_statements`, `controls`). Flags: `--year`, `--json`.
+- **Streamlit Filings tab**: an "Extracted sections (FDB 0.6.0)" expander lists
+  the available sections with character count and sha256, and shows the full
+  text.
+
+### Fixed
+- **CLI exit codes**: `main()` now propagates an integer returned by a command,
+  so `filing open/url` failures exit non-zero instead of 0.
+
+### Notes
+- Requires FDB 0.6.0+ for the extracted sections; older FDB versions degrade to
+  an empty list (the command explains how to run the extraction).
+
 ## [0.38.1] - 2026-12-08
 
 ### Fixed
