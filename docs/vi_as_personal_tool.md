@@ -16,7 +16,8 @@ returns (no prices), so every CAGR is optimistic.
 ## What the data says
 
 1. **No methodology beats random-20 with statistical significance over 16
-   years.** 0/7 with p<0.05. Random-20 returned 13.3% ± 1.5%.
+   years.** 0/7 with p<0.05; 4/7 are significantly worse. Random-20 returned
+   13.3% ± 1.5%.
 2. **Fisher's edge does not survive the extension.** It returned 20.2% in
    2015-2024 but 14.0% in 2009-2024, below SPY (14.2%). Its 10-year edge was
    period-specific, not a property of the method.
@@ -24,10 +25,12 @@ returns (no prices), so every CAGR is optimistic.
    over 16 years, upside capture 0.07 and no downside: it sat in cash and
    missed the recoveries. The hypothesis "Graham is defensive" is refuted by
    these data.
-4. **The best book methodologies are statistically indistinguishable from
-   random.** Buffett classic 13.2%, Lynch 12.0%, Marks 9.0%; none has
-   p<0.05 against random-20. Marks has the best risk profile (upside 0.63,
-   downside 0.51) but pays for it with a much lower return.
+4. **Four of seven methodologies are significantly *worse* than random.**
+   Graham (t=-8.2), Graham-Dodd (t=-8.8), Buffett-Clark (t=-3.4) and Marks
+   (t=-2.9) all have p<0.05 in the negative direction. Only Buffett classic
+   (13.2%, t=-0.0), Lynch (12.0%) and Fisher (14.0%, t=0.5) are
+   indistinguishable from random. Marks has the best risk profile (upside
+   0.63, downside 0.51) but pays for it with a much lower return.
 5. **None beats QQQ (18.8%) and none beats SPY (14.2%).** Fisher is 0.2 pp
    below SPY; the 10-year edge is gone.
 6. **Survivorship bias inflates all of it.** Failed companies are absent from

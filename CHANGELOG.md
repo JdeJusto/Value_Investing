@@ -15,7 +15,9 @@
   VI queda como herramienta personal y se congela en v0.42.0.
 
 ### Findings (2009-2024, gross returns)
-- **0/7 metodologías baten a random-20 con p<0.05** (random-20: 13,3% ± 1,5%).
+- **0/7 metodologías baten a random-20 con p<0.05** y **4/7 quedan
+  significativamente por debajo** (Graham, Graham-Dodd, Buffett-Clark,
+  Marks). Random-20: 13,3% ± 1,5%.
 - **Fisher no sobrevive a la extensión**: 20,2% en 2015-24 → 14,0% en 2009-24,
   por debajo de SPY (14,2%). Su edge era específico del periodo.
 - **Graham no protege en correcciones**: 0/4 ventanas, 0,9% de CAGR y captura

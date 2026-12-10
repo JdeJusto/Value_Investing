@@ -155,6 +155,14 @@ de la tabla 1; el t-stat solo ordena, no demuestra.
 
 ---
 
+---
+
+---
+
+---
+
+---
+
 ## 10. Extensión 2009-2024 (16 años)
 
 > **Caveat**: este sample **no captura 2008**. XBRL empieza en junio
@@ -305,6 +313,7 @@ contribuciones se multiplican (no suman) y recomponen el CAGR total.
 ### 10.8 Conclusión de la extensión
 
 - Con 16 años, baten a random-20 con p<0.05: **0/7**.
+- Quedan **significativamente por debajo** del azar: **4/7** (graham, graham_dodd, buffett_clark, marks).
 - Baten a SPY: **0/7**; a RSP: **2/7**; a BRK-B: **2/7**.
 - Graham batió a SPY en **0/4** ventanas de corrección.
 - Mayor contribución de Fisher: **2015-2017** con +2.79% de un CAGR total de +14.0% (~20% del total).

@@ -715,7 +715,8 @@ def _conclusions(dataset: dict[str, Any]) -> list[str]:
     significant = [
         item
         for item in methods
-        if (item["metrics"].get("p_value_vs_random20") or 1.0) < 0.05
+        if (p := item["metrics"].get("p_value_vs_random20")) is not None
+        and p < 0.05
         and (item["metrics"].get("t_stat_vs_random20") or 0.0) > 0
     ]
     random_20 = dataset["random"].get("random-20", {})
@@ -1205,12 +1206,14 @@ def build_extension(dataset: dict[str, Any]) -> str:
             1 for item in methods if (item["metrics"].get("cagr") or -9) > target
         )
 
-    edge = [
-        item
-        for item in methods
-        if (item["metrics"].get("p_value_vs_random20") or 1.0) < 0.05
-        and (item["metrics"].get("t_stat_vs_random20") or 0.0) > 0
-    ]
+    edge = []
+    worse = []
+    for item in methods:
+        pvalue = item["metrics"].get("p_value_vs_random20")
+        stat = item["metrics"].get("t_stat_vs_random20")
+        if pvalue is None or pvalue >= 0.05 or stat is None:
+            continue
+        (edge if stat > 0 else worse).append(item)
     fisher = next((item for item in methods if "fisher" in item["name"]), None)
     fisher_top = None
     fisher_top_key = None
@@ -1233,6 +1236,15 @@ def build_extension(dataset: dict[str, Any]) -> str:
         f"- Con {len(years)} años, baten a random-20 con p<0.05: "
         f"**{len(edge)}/{len(methods)}**"
         + (" (" + ", ".join(item["name"] for item in edge) + ")." if edge else "."),
+        (
+            f"- Quedan **significativamente por debajo** del azar: "
+            f"**{len(worse)}/{len(methods)}**"
+            + (
+                " (" + ", ".join(item["name"] for item in worse) + ")."
+                if worse
+                else "."
+            )
+        ),
         (
             f"- Baten a SPY: **{beats('SPY')}/{len(methods)}**; a RSP: "
             f"**{beats('RSP')}/{len(methods)}**; a BRK-B: "
