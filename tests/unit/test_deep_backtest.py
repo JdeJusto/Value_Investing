@@ -11,13 +11,16 @@ import pytest
 from scripts.deep_backtest import (
     Config,
     PriceBook,
+    analyze_regime,
     as_of,
     bootstrap_cagr_ci,
     cagr,
+    compute_capture,
     compute_metrics,
     max_drawdown,
     p_value_two_sided,
     random_paths,
+    regime_analysis,
     run_benchmark,
     run_methodology,
 )
@@ -173,8 +176,83 @@ def test_run_benchmark_computes_compound_returns():
         }
     )
 
-    result = run_benchmark("SPY", config, book, "index")
+    result = run_benchmark("SPY", config, book, "index", min_years=1)
 
     assert result is not None
     assert result.annual_returns == [pytest.approx(0.10)]
     assert result.type == "index"
+
+
+def test_compute_capture_ratios():
+    returns = [0.20, 0.10, -0.10]
+    spy = [0.10, 0.05, -0.20]
+
+    up, down = compute_capture(returns, spy)
+
+    assert up == pytest.approx(2.0)
+    assert down == pytest.approx(0.5)
+
+
+def test_analyze_regime_filters_by_year():
+    returns = [0.10, 0.20, -0.05]
+    years = [2015, 2016, 2017]
+    spy = [0.05, 0.10, -0.10]
+
+    cell = analyze_regime(returns, years, spy, 2016, 2017)
+
+    assert cell["cagr"] == pytest.approx((1.20 * 0.95) ** 0.5 - 1.0)
+    assert cell["upside_capture"] == pytest.approx(0.20 / 0.10)
+    assert cell["downside_capture"] == pytest.approx(-0.05 / -0.10)
+
+
+def test_regime_analysis_builds_every_regime():
+    years = list(range(2015, 2025))
+    spy = [0.10] * len(years)
+    method = [0.12] * len(years)
+    dataset = {
+        "strategies": [
+            {
+                "name": "SPY",
+                "type": "index",
+                "years": years,
+                "annual_returns": spy,
+                "metrics": {},
+            },
+            {
+                "name": "graham",
+                "type": "methodology",
+                "years": years,
+                "annual_returns": method,
+                "metrics": {},
+            },
+        ],
+        "random": {"random-20": {"paths": [[0.08] * len(years)] * 3}},
+        "config": {},
+    }
+
+    payload = regime_analysis(dataset)
+
+    assert len(payload["regimes"]) == 9
+    assert payload["strategies"]["graham"]["regimes"]["2020"]["cagr"] == pytest.approx(
+        0.12
+    )
+    assert (
+        payload["strategies"]["graham"]["regimes"]["2020"]["t_stat_vs_random20"] is None
+    )
+    assert payload["strategies"]["graham"]["upside_capture"] == pytest.approx(1.2)
+
+
+def test_partial_benchmark_needs_the_minimum_years():
+    config = Config(start_year=2009, end_year=2014)
+    snapshot = {
+        "QUAL": {
+            **{as_of(year).isoformat(): 100.0 for year in range(2013, 2015)},
+            as_of(2015).isoformat(): 110.0,
+        }
+    }
+    book = PriceBook(snapshot=snapshot)
+
+    assert run_benchmark("QUAL", config, book, "index") is None
+    result = run_benchmark("QUAL", config, book, "index", min_years=2)
+    assert result is not None
+    assert result.years == [2013, 2014]

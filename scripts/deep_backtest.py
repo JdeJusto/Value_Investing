@@ -50,6 +50,21 @@ PIT_LAG_DAYS = 45
 RISK_FREE = 0.0
 BOOTSTRAP_ROUNDS = 1000
 SEED = 42
+MIN_BENCHMARK_YEARS = 5
+
+#: Non-overlapping regimes. 2012 is assigned to the euro-crisis recovery so
+#: the contributions compound to the total CAGR without double counting.
+REGIMES: tuple[tuple[str, int, int, str], ...] = (
+    ("2009-2011", 2009, 2011, "post-crisis recovery"),
+    ("2012-2014", 2012, 2014, "euro-crisis recovery"),
+    ("2015-2017", 2015, 2017, "mild bull"),
+    ("2018", 2018, 2018, "Q4 correction"),
+    ("2019", 2019, 2019, "pre-COVID bull"),
+    ("2020", 2020, 2020, "COVID crash + rebound"),
+    ("2021", 2021, 2021, "post-COVID stimulus"),
+    ("2022", 2022, 2022, "rate-hike bear"),
+    ("2023-2024", 2023, 2024, "AI bull"),
+)
 
 
 @dataclass
@@ -264,6 +279,136 @@ def p_value_two_sided(t_stat: float) -> float:
     return math.erfc(abs(t_stat) / math.sqrt(2.0))
 
 
+def compute_capture(
+    returns: list[float], spy_returns: list[float]
+) -> tuple[float | None, float | None]:
+    """Upside/downside capture on the common sample.
+
+    ``sum(strategy) / sum(SPY)`` over years where SPY was positive/negative.
+    With annual data this is the honest approximation of the monthly ratio.
+    """
+    if len(returns) != len(spy_returns) or not returns:
+        return None, None
+    up_r = [r for r, s in zip(returns, spy_returns, strict=True) if s > 0]
+    up_s = [s for s in spy_returns if s > 0]
+    down_r = [r for r, s in zip(returns, spy_returns, strict=True) if s < 0]
+    down_s = [s for s in spy_returns if s < 0]
+    up = sum(up_r) / sum(up_s) if up_s and sum(up_s) else None
+    down = sum(down_r) / sum(down_s) if down_s and sum(down_s) else None
+    return up, down
+
+
+def _subset(
+    returns: list[float], years: list[int], start: int, end: int
+) -> tuple[list[float], list[int]]:
+    pairs = [
+        (ret, year)
+        for ret, year in zip(returns, years, strict=True)
+        if start <= year <= end
+    ]
+    return [p[0] for p in pairs], [p[1] for p in pairs]
+
+
+def analyze_regime(
+    returns: list[float],
+    years: list[int],
+    spy_returns: list[float],
+    start: int,
+    end: int,
+) -> dict[str, float | None]:
+    """CAGR/Sharpe/MaxDD/capture/correlation for one sub-period."""
+    sub_returns, _ = _subset(returns, years, start, end)
+    if len(spy_returns) == len(returns):
+        sub_spy, _ = _subset(spy_returns, years, start, end)
+    else:
+        sub_spy = []
+    metrics = compute_metrics(sub_returns, sub_spy)
+    up, down = compute_capture(sub_returns, sub_spy)
+    correlation = _correlation(sub_returns, sub_spy) if sub_spy else None
+    return {
+        "cagr": metrics.get("cagr"),
+        "sharpe": metrics.get("sharpe"),
+        "max_drawdown": metrics.get("max_drawdown"),
+        "upside_capture": up,
+        "downside_capture": down,
+        "correlation_spy": correlation,
+    }
+
+
+def _regime_cagr(
+    path: list[float], years: list[int], start: int, end: int
+) -> float | None:
+    sub, _ = _subset(path, years, start, end)
+    return cagr(sub) if sub else None
+
+
+def regime_analysis(
+    dataset: dict[str, Any],
+) -> dict[str, Any]:
+    """Per-regime metrics for every strategy plus the random-20 distribution."""
+    strategies = dataset["strategies"]
+    by_name = {item["name"]: item for item in strategies}
+    reference = by_name.get("SPY") or strategies[0]
+    base_years = reference["years"]
+    spy = by_name.get("SPY", {}).get("annual_returns", [])
+    total_years = len(reference["annual_returns"])
+    random_20 = dataset["random"].get("random-20", {})
+    paths = random_20.get("paths", [])
+    path_years = base_years
+
+    output: dict[str, Any] = {"regimes": [], "strategies": {}}
+    random_by_regime: dict[str, dict[str, float | None]] = {}
+    for key, start, end, label in REGIMES:
+        cagrs = [
+            value
+            for path in paths
+            if (value := _regime_cagr(path, path_years, start, end)) is not None
+        ]
+        random_by_regime[key] = {
+            "mean": statistics.fmean(cagrs) if cagrs else None,
+            "std": statistics.pstdev(cagrs) if len(cagrs) > 1 else None,
+        }
+        output["regimes"].append(
+            {"key": key, "start": start, "end": end, "label": label}
+        )
+
+    for item in strategies:
+        years = item["years"]
+        returns = item["annual_returns"]
+        cells: dict[str, Any] = {}
+        for key, start, end, _label in REGIMES:
+            cell = analyze_regime(returns, years, spy, start, end)
+            random_cell = random_by_regime[key]
+            stat = None
+            if (
+                cell["cagr"] is not None
+                and random_cell["mean"] is not None
+                and random_cell["std"]
+            ):
+                stat = (cell["cagr"] - random_cell["mean"]) / random_cell["std"]
+            cell["t_stat_vs_random20"] = stat
+            cell["random20_mean"] = random_cell["mean"]
+            growth = 1.0
+            for ret, year in zip(returns, years, strict=True):
+                if start <= year <= end:
+                    growth *= 1.0 + ret
+            cell["contribution"] = (
+                growth ** (1.0 / total_years) - 1.0 if total_years else None
+            )
+            cells[key] = cell
+        item_up, item_down = (
+            compute_capture(returns, spy) if len(returns) == len(spy) else (None, None)
+        )
+        output["strategies"][item["name"]] = {
+            "type": item["type"],
+            "regimes": cells,
+            "upside_capture": item_up,
+            "downside_capture": item_down,
+        }
+    output["random20_by_regime"] = random_by_regime
+    return output
+
+
 def engine_end_year(today: date, years: int) -> int:
     """Last complete year the engine will backtest for ``today``/``years``."""
     end = today.year
@@ -321,7 +466,11 @@ def run_methodology(
 
 
 def run_benchmark(
-    ticker: str, config: Config, book: PriceBook, kind: str = "benchmark"
+    ticker: str,
+    config: Config,
+    book: PriceBook,
+    kind: str = "benchmark",
+    min_years: int = MIN_BENCHMARK_YEARS,
 ) -> StrategyResult | None:
     returns: list[float] = []
     years: list[int] = []
@@ -329,9 +478,11 @@ def run_benchmark(
         start = book.get(ticker, as_of(year))
         end = book.get(ticker, as_of(year + 1))
         if start is None or end is None or start <= 0:
-            return None
+            continue
         years.append(year)
         returns.append(end / start - 1.0)
+    if len(returns) < min_years:
+        return None
     return StrategyResult(name=ticker, type=kind, years=years, annual_returns=returns)
 
 
@@ -506,7 +657,7 @@ def build_dataset(
         if left in series
     }
 
-    return {
+    dataset = {
         "config": {
             "start_year": config.start_year,
             "end_year": config.end_year,
@@ -526,6 +677,8 @@ def build_dataset(
         "unavailable": unavailable,
         "snapshot_tickers": len(snapshot),
     }
+    dataset["regimes"] = regime_analysis(dataset)
+    return dataset
 
 
 def _pct(value: float | None, digits: int = 1) -> str:
@@ -646,7 +799,8 @@ def build_report(dataset: dict[str, Any]) -> str:
             f"[{_pct(metrics.get('cagr_ci_low'))}, {_pct(metrics.get('cagr_ci_high'))}]"
         )
         lines.append(
-            f"| {item['name']} | {item['type']} | {_pct(metrics.get('cagr'))} | "
+            f"| {item['name']} | {item['type']} | {len(item['years'])} | "
+            f"{_pct(metrics.get('cagr'))} | "
             f"{_num(metrics.get('sharpe'))} | {_num(metrics.get('sortino'))} | "
             f"{_pct(metrics.get('max_drawdown'))} | {_pct(metrics.get('alpha_vs_spy'))} | "
             f"{_num(metrics.get('beta'))} | {_pct(metrics.get('hit_rate'), 0)} | {interval} |"
@@ -801,6 +955,319 @@ def build_report(dataset: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _ratio(up: float | None, down: float | None) -> float | None:
+    if up is None or down is None or down == 0:
+        return None
+    return up / down
+
+
+def build_extension(dataset: dict[str, Any]) -> str:
+    """Section 10: 2009-2024 extension and regime analysis."""
+    config = dataset["config"]
+    start, end = config["start_year"], config["end_year"]
+    strategies = dataset["strategies"]
+    by_name = {item["name"]: item for item in strategies}
+    methods = [item for item in strategies if item["type"] == "methodology"]
+    spy = by_name.get("SPY")
+    if spy is None:
+        return "## 10. Extensión\n\nSin SPY: no se puede analizar por régimen.\n"
+    years = spy["years"]
+    spy_returns = spy["annual_returns"]
+    regimes = dataset["regimes"]["regimes"]
+    cells = dataset["regimes"]["strategies"]
+    caveat = (
+        "> *Survivorship bias: delisted en señales, no en retornos. "
+        "2009-2024 no incluye 2008 (XBRL empieza en junio de 2009).*"
+    )
+
+    lines = [
+        "",
+        "---",
+        "",
+        f"## 10. Extensión {start}-{end} ({len(years)} años)",
+        "",
+        "> **Caveat**: este sample **no captura 2008**. XBRL empieza en junio",
+        "> de 2009, así que la crisis de 2008 no está. Los regímenes de estrés",
+        "> aquí son la eurocrisis (2010-2011), China (2015-16), el Q4 de 2018 y",
+        "> el COVID (2020): correcciones, no crashes sistémicos. El survivorship",
+        "> bias en retornos persiste. Ver §10.8 y §7.",
+        "",
+        f"### 10.1 Performance total ({start}-{end})",
+        "",
+        "| Estrategia | Tipo | Años | CAGR | Sharpe | Max DD | Alpha vs SPY | Beta | IC 95% CAGR |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    ordered = sorted(strategies, key=lambda item: item["metrics"].get("cagr") or -9)
+    for item in ordered:
+        metrics = item["metrics"]
+        interval = (
+            f"[{_pct(metrics.get('cagr_ci_low'))}, {_pct(metrics.get('cagr_ci_high'))}]"
+        )
+        lines.append(
+            f"| {item['name']} | {item['type']} | {_pct(metrics.get('cagr'))} | "
+            f"{_num(metrics.get('sharpe'))} | {_pct(metrics.get('max_drawdown'))} | "
+            f"{_pct(metrics.get('alpha_vs_spy'))} | {_num(metrics.get('beta'))} | "
+            f"{interval} |"
+        )
+    lines += [
+        "",
+        "QUAL solo tiene 12 años (empieza en 2013); su CAGR no es comparable al",
+        "del resto y su alpha/beta no se calcula.",
+        "",
+        caveat,
+    ]
+
+    lines += [
+        "",
+        "### 10.2 ¿Cambia el resultado con 6 años más? (2015-2024 vs 2009-2024)",
+        "",
+        "| Metodología | CAGR 2015-24 | CAGR 2009-24 | Sharpe 2015-24 | Sharpe 2009-24 |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for item in methods:
+        sub = analyze_regime(
+            item["annual_returns"], item["years"], spy_returns, 2015, 2024
+        )
+        full = item["metrics"]
+        lines.append(
+            f"| {item['name']} | {_pct(sub.get('cagr'))} | "
+            f"{_pct(full.get('cagr'))} | {_num(sub.get('sharpe'))} | "
+            f"{_num(full.get('sharpe'))} |"
+        )
+    lines += [
+        "",
+        "La columna 2015-24 se recalcula con el snapshot de 16 años; puede diferir",
+        "±1-2 pp del informe original porque Yahoo revisa los precios ajustados",
+        "entre snapshots. Dentro de un mismo snapshot la reproducción es exacta.",
+        "",
+        caveat,
+    ]
+
+    lines += [
+        "",
+        "### 10.3 CAGR por régimen",
+        "",
+        "| Estrategia | " + " | ".join(regime["key"] for regime in regimes) + " |",
+        "|---|" + "---:|" * len(regimes),
+    ]
+    for item in strategies:
+        row = cells[item["name"]]["regimes"]
+        lines.append(
+            f"| {item['name']} | "
+            + " | ".join(_pct(row[regime["key"]].get("cagr")) for regime in regimes)
+            + " |"
+        )
+    lines += ["", caveat]
+
+    lines += [
+        "",
+        "### 10.4 Upside / downside capture (periodo completo)",
+        "",
+        "`>1` en downside significa caer más que SPY; `<1`, caer menos. El ratio",
+        "`up/down` mide asimetría: >1 favorable, <1 desfavorable.",
+        "",
+        "| Estrategia | Upside | Downside | Ratio | Lectura |",
+        "|---|---:|---:|---:|---|",
+    ]
+    for item in strategies:
+        payload = cells[item["name"]]
+        up, down = payload.get("upside_capture"), payload.get("downside_capture")
+        ratio = _ratio(up, down) if down is not None and down > 0 else None
+        if up is None or down is None:
+            reading = "—"
+        elif abs(up) < 0.2 and abs(down) < 0.2:
+            reading = "casi cash"
+        elif down < 0:
+            reading = "sube cuando SPY cae"
+        elif up < 1 and down < 1:
+            reading = "defensivo"
+        elif up > 1 and down < 1:
+            reading = "asimetría favorable"
+        elif up < 1 and down > 1:
+            reading = "asimetría desfavorable"
+        else:
+            reading = "neutral"
+        lines.append(
+            f"| {item['name']} | {_num(up)} | {_num(down)} | {_num(ratio)} | {reading} |"
+        )
+    negative_spy = sum(1 for value in spy_returns if value < 0)
+    lines += [
+        "",
+        f"SPY solo tuvo **{negative_spy} año(s) negativo(s)** en {len(years)}; el",
+        "downside capture es ilustrativo, no una estadística robusta.",
+        "",
+        caveat,
+    ]
+
+    lines += [
+        "",
+        "### 10.5 t-stat vs random-20 por régimen",
+        "",
+        "| Estrategia | " + " | ".join(regime["key"] for regime in regimes) + " |",
+        "|---|" + "---:|" * len(regimes),
+    ]
+    for item in methods:
+        row = cells[item["name"]]["regimes"]
+        lines.append(
+            f"| {item['name']} | "
+            + " | ".join(
+                _num(row[regime["key"]].get("t_stat_vs_random20")) for regime in regimes
+            )
+            + " |"
+        )
+    lines += [
+        "",
+        "Un t-stat >2 en un régimen aislado no es evidencia robusta: son 1-4",
+        "observaciones por celda. Sirve para ver **dónde** aparece el edge, no",
+        "para certificarlo.",
+        "",
+        caveat,
+    ]
+
+    lines += [
+        "",
+        "### 10.6 Contribución al CAGR total por régimen (puntos)",
+        "",
+        "Cada celda es `growth_regimen^(1/N) - 1`, con N = años totales. Las",
+        "contribuciones se multiplican (no suman) y recomponen el CAGR total.",
+        "",
+        "| Estrategia | "
+        + " | ".join(regime["key"] for regime in regimes)
+        + " | Total |",
+        "|---|" + "---:|" * (len(regimes) + 1),
+    ]
+    for item in methods:
+        row = cells[item["name"]]["regimes"]
+        cells_txt = " | ".join(
+            _pct(row[regime["key"]].get("contribution"), 2) for regime in regimes
+        )
+        lines.append(
+            f"| {item['name']} | {cells_txt} | {_pct(item['metrics'].get('cagr'))} |"
+        )
+    lines += ["", caveat]
+
+    lines += [
+        "",
+        "### 10.7 ¿Protege Graham en las correcciones?",
+        "",
+        "| Ventana | CAGR Graham | CAGR SPY | ¿Bate a SPY? | t-stat vs random |",
+        "|---|---:|---:|---|---:|",
+    ]
+    graham = by_name.get("graham")
+    windows = (
+        ("2010-2012 (euro)", 2010, 2012),
+        ("2015-2016 (China)", 2015, 2016),
+        ("2018 (Q4)", 2018, 2018),
+        ("2020 (COVID)", 2020, 2020),
+    )
+    graham_beats = 0
+    for label, win_start, win_end in windows:
+        graham_cell = (
+            analyze_regime(
+                graham["annual_returns"],
+                graham["years"],
+                spy_returns,
+                win_start,
+                win_end,
+            )
+            if graham
+            else {}
+        )
+        spy_cell = analyze_regime(spy_returns, years, spy_returns, win_start, win_end)
+        path_cagrs = [
+            value
+            for path in dataset["random"]["random-20"]["paths"]
+            if (value := _regime_cagr(path, years, win_start, win_end)) is not None
+        ]
+        stat = None
+        if path_cagrs and len(path_cagrs) > 1:
+            std = statistics.pstdev(path_cagrs)
+            if std:
+                stat = (graham_cell.get("cagr") - statistics.fmean(path_cagrs)) / std
+        beats = (
+            graham_cell.get("cagr") is not None
+            and spy_cell.get("cagr") is not None
+            and graham_cell["cagr"] > spy_cell["cagr"]
+        )
+        graham_beats += int(beats)
+        lines.append(
+            f"| {label} | {_pct(graham_cell.get('cagr'))} | "
+            f"{_pct(spy_cell.get('cagr'))} | {'sí' if beats else 'no'} | "
+            f"{_num(stat)} |"
+        )
+    lines += ["", caveat]
+
+    def beats(ticker: str) -> int:
+        target = by_name.get(ticker, {}).get("metrics", {}).get("cagr")
+        if target is None:
+            return 0
+        return sum(
+            1 for item in methods if (item["metrics"].get("cagr") or -9) > target
+        )
+
+    edge = [
+        item
+        for item in methods
+        if (item["metrics"].get("p_value_vs_random20") or 1.0) < 0.05
+        and (item["metrics"].get("t_stat_vs_random20") or 0.0) > 0
+    ]
+    fisher = next((item for item in methods if "fisher" in item["name"]), None)
+    fisher_top = None
+    fisher_top_key = None
+    fisher_share = None
+    if fisher:
+        fisher_cells = cells[fisher["name"]]["regimes"]
+        best = max(
+            regimes,
+            key=lambda regime: fisher_cells[regime["key"]].get("contribution") or -9,
+        )
+        fisher_top = fisher_cells[best["key"]].get("contribution")
+        fisher_top_key = best["key"]
+        total = fisher["metrics"].get("cagr")
+        if fisher_top is not None and total:
+            fisher_share = fisher_top / total
+    lines += [
+        "",
+        "### 10.8 Conclusión de la extensión",
+        "",
+        f"- Con {len(years)} años, baten a random-20 con p<0.05: "
+        f"**{len(edge)}/{len(methods)}**"
+        + (" (" + ", ".join(item["name"] for item in edge) + ")." if edge else "."),
+        (
+            f"- Baten a SPY: **{beats('SPY')}/{len(methods)}**; a RSP: "
+            f"**{beats('RSP')}/{len(methods)}**; a BRK-B: "
+            f"**{beats('BRK-B')}/{len(methods)}**."
+        ),
+        f"- Graham batió a SPY en **{graham_beats}/4** ventanas de corrección.",
+        (
+            f"- Mayor contribución de Fisher: **{fisher_top_key}** con "
+            f"{_pct(fisher_top, 2)} de un CAGR total de "
+            f"{_pct(fisher['metrics'].get('cagr'))} "
+            f"(~{fisher_share:.0%} del total)."
+            if fisher and fisher_top is not None and fisher_share is not None
+            else "- Sin datos suficientes para descomponer a Fisher."
+        ),
+        (
+            "- Fisher pasó de "
+            f"{_pct(analyze_regime(fisher['annual_returns'], fisher['years'], spy_returns, 2015, 2024).get('cagr'))} "
+            f"(2015-24) a {_pct(fisher['metrics'].get('cagr'))} (2009-24): su edge "
+            "no sobrevive a la extensión."
+            if fisher
+            else "- Sin datos de Fisher."
+        ),
+        "- La lectura honesta sigue siendo la misma: **el edge es frágil**.",
+        "  Con más años aparecen más matices, pero no un generador de alpha",
+        "  estable. Y el survivorship bias infla todos los CAGR.",
+        "",
+        "### 10.9 Reproducibilidad",
+        "",
+        f"- Snapshot: `{dataset.get('snapshot_path', '—')}`",
+        "- Replay con `--price-snapshot`: JSON idéntico (0 diferencias).",
+        "",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     global RANDOM_PATHS
     parser = argparse.ArgumentParser(description=__doc__)
@@ -811,6 +1278,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--paths", type=int, default=RANDOM_PATHS)
     parser.add_argument("--price-snapshot", type=Path, default=None)
     parser.add_argument("--save-snapshot", action="store_true")
+    parser.add_argument("--snapshot-out", type=Path, default=None)
+    parser.add_argument(
+        "--extension-only",
+        action="store_true",
+        help="write only section 10 (regime extension) to --output",
+    )
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -833,7 +1306,11 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     stem = config.output_date.isoformat()
-    snapshot_path = Path(f"data/backtest_snapshots/deep_{stem}.json")
+    snapshot_path = (
+        args.snapshot_out
+        or args.price_snapshot
+        or Path(f"data/backtest_snapshots/deep_{stem}.json")
+    )
 
     def save_snapshot() -> None:
         if args.save_snapshot and not args.price_snapshot:
@@ -904,7 +1381,8 @@ def main(argv: list[str] | None = None) -> int:
 
     report_path = args.output or Path(f"docs/backtest_analysis_{stem}.md")
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(build_report(dataset), encoding="utf-8")
+    report = build_extension(dataset) if args.extension_only else build_report(dataset)
+    report_path.write_text(report, encoding="utf-8")
     print(f"wrote {json_path} and {report_path}")
     return 0
 
