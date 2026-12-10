@@ -2,6 +2,20 @@
 
 ### Fixed (pending next release)
 
+## [0.40.0] - 2026-12-09
+
+### Fixed
+- **Research-grade backtest with delisted samples**: a sample with no usable
+  prices (removed constituents are not served by Yahoo) no longer fails with
+  ``max() iterable argument is empty``. It returns an empty report with the
+  survivorship note, so the historical universe can be evaluated for signals
+  even when returns cannot be computed.
+
+### Notes
+- Requires Financial-DataBase 0.7.0+ for delisted constituents.
+- Prices for delisted tickers are still missing; they are skipped in the
+  return calculation, not silently replaced.
+
 ## [0.39.0] - 2026-12-09
 
 ### Added
