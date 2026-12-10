@@ -2,6 +2,32 @@
 
 ### Fixed (pending next release)
 
+## [0.41.0] - 2026-12-10
+
+### Added
+- **`scripts/deep_backtest.py`**: batch runner for 7 book methodologies,
+  6 index benchmarks, 2 active funds and 3 random baselines (5, 20 and
+  random-tiered), with CAGR, Sharpe, Sortino, max drawdown, alpha/beta vs SPY,
+  bootstrap 95% CI and a t-stat against random-20.
+- **Frozen price snapshot**: every price is written to
+  `data/backtest_snapshots/` and can be replayed with `--price-snapshot`, so
+  two runs produce the same result without touching the network.
+- **`docs/backtest_analysis_2026-12-10.md`** and the JSON dataset behind it.
+
+### Findings (2015-2024, gross returns)
+- Only `fisher_quantitative_subset` (+20.3%) beats the random-20 baseline
+  (+13.7%) with p<0.05; `buffett_classic` and `lynch_garp` are close to random.
+- None of the methodologies beats QQQ (+20.8%); one beats SPY (+15.7%).
+- `graham_dodd` stayed in cash for the whole period; `graham` returned 3.1%.
+
+### Notes
+- **Survivorship bias persists in returns**: delisted fundamentals are in the
+  signals but delisted prices are not, so every CAGR is optimistic.
+- `greenblatt` is excluded by the engine (point-in-time ranking, look-ahead);
+  `SEQUX` has no Yahoo price history and is omitted.
+- 10 years is a short sample; the bootstrap CI is the honest uncertainty
+  measure, the t-stat only ranks strategies.
+
 ## [0.40.0] - 2026-12-09
 
 ### Fixed
