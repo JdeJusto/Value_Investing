@@ -621,6 +621,10 @@ def build_report(dataset: dict[str, Any]) -> str:
         f"# Deep backtest: {len(methods)} metodologías vs índices, fondos y azar "
         f"({start}-{end}, PIT)"
     )
+    caveat = (
+        "> *Survivorship bias: las empresas delisted están en las señales pero "
+        "no en los retornos; todo CAGR es optimista.*"
+    )
     lines = [
         title,
         "",
@@ -656,6 +660,8 @@ def build_report(dataset: dict[str, Any]) -> str:
             f"{_pct(payload['cagr_std'])} | — | — | — | — | — | — | "
             f"[{_pct(payload['cagr_p5'])}, {_pct(payload['cagr_p95'])}] |"
         )
+
+    lines += ["", caveat]
 
     lines += [
         "",
@@ -699,6 +705,8 @@ def build_report(dataset: dict[str, Any]) -> str:
         "salir significativo por 1-2 pp. La lectura robusta es el IC bootstrap",
         "de la tabla 1; el t-stat solo ordena, no demuestra.",
         "",
+        caveat,
+        "",
         "| Estrategia | CAGR | Random-20 media | t-stat | p-value | ¿Edge? |",
         "|---|---:|---:|---:|---:|---|",
     ]
@@ -720,6 +728,8 @@ def build_report(dataset: dict[str, Any]) -> str:
 
     lines += [
         "",
+        caveat,
+        "",
         "## 4. Correlaciones (retornos anuales)",
         "",
         "| | " + " | ".join(dataset["correlations"].keys()) + " |",
@@ -734,6 +744,8 @@ def build_report(dataset: dict[str, Any]) -> str:
 
     lines += [
         "",
+        caveat,
+        "",
         "## 5. Retornos por año",
         "",
         "| Estrategia | "
@@ -746,6 +758,7 @@ def build_report(dataset: dict[str, Any]) -> str:
     for item in ordered:
         cells = " | ".join(_pct(value) for value in item["annual_returns"])
         lines.append(f"| {item['name']} | {cells} |")
+    lines += ["", caveat]
 
     lines += [
         "",

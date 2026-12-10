@@ -29,6 +29,8 @@
 | random-20 | random | +13.7% ± +2.0% | — | — | — | — | — | — | [+10.6%, +16.7%] |
 | random-tiers | random | +13.3% ± +3.0% | — | — | — | — | — | — | [+8.2%, +18.5%] |
 
+> *Survivorship bias: las empresas delisted están en las señales pero no en los retornos; todo CAGR es optimista.*
+
 Greenblatt no aparece: el motor rechaza su backtest histórico porque su
 ranking es point-in-time (look-ahead). Ver §6.
 
@@ -51,6 +53,8 @@ la incertidumbre temporal de la estrategia): con 100 paths es fácil
 salir significativo por 1-2 pp. La lectura robusta es el IC bootstrap
 de la tabla 1; el t-stat solo ordena, no demuestra.
 
+> *Survivorship bias: las empresas delisted están en las señales pero no en los retornos; todo CAGR es optimista.*
+
 | Estrategia | CAGR | Random-20 media | t-stat | p-value | ¿Edge? |
 |---|---:|---:|---:|---:|---|
 | fisher_quantitative_subset | +20.3% | +13.7% | 3.33 | 0.001 | sí |
@@ -60,6 +64,8 @@ de la tabla 1; el t-stat solo ordena, no demuestra.
 | buffett_clark | +10.9% | +13.7% | -1.42 | 0.157 | no |
 | graham | +3.1% | +13.7% | -5.37 | 0.000 | peor |
 | graham_dodd | +0.0% | +13.7% | -6.95 | 0.000 | peor |
+
+> *Survivorship bias: las empresas delisted están en las señales pero no en los retornos; todo CAGR es optimista.*
 
 ## 4. Correlaciones (retornos anuales)
 
@@ -83,6 +89,8 @@ de la tabla 1; el t-stat solo ordena, no demuestra.
 | random-20 | 0.61 | 0.47 | 0.62 | 0.45 | 0.55 | 0.97 | 0.78 | 0.94 | -0.05 | 0.55 | 0.29 | 0.54 | — | 0.48 | 0.82 | 1.00 | 0.99 |
 | random-tiers | 0.62 | 0.52 | 0.66 | 0.48 | 0.57 | 0.98 | 0.80 | 0.95 | -0.02 | 0.54 | 0.32 | 0.58 | — | 0.49 | 0.82 | 0.99 | 1.00 |
 
+> *Survivorship bias: las empresas delisted están en las señales pero no en los retornos; todo CAGR es optimista.*
+
 ## 5. Retornos por año
 
 | Estrategia | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 |
@@ -102,6 +110,8 @@ de la tabla 1; el t-stat solo ordena, no demuestra.
 | SPY | +27.9% | +17.6% | +3.7% | +25.4% | +18.5% | +13.3% | -4.5% | +22.7% | +23.9% | +13.1% |
 | fisher_quantitative_subset | +25.2% | +25.6% | +4.7% | +35.1% | +47.8% | +12.5% | -4.3% | +39.8% | +4.6% | +22.9% |
 | QQQ | +32.6% | +27.7% | +6.1% | +38.2% | +44.2% | +3.8% | -11.1% | +42.2% | +25.0% | +12.4% |
+
+> *Survivorship bias: las empresas delisted están en las señales pero no en los retornos; todo CAGR es optimista.*
 
 ## 6. No disponibles
 
