@@ -2,6 +2,33 @@
 
 ### Fixed (pending next release)
 
+## [0.42.0] - 2026-12-10
+
+### Added
+- **Backtest extendido 2009-2024 (16 ejercicios)**: añade la eurocrisis
+  (2010-2011), China (2015-16), el Q4 de 2018 y el COVID (2020) al análisis
+  anterior de 2015-2024.
+- **Análisis por régimen**: CAGR/Sharpe/MaxDD por sub-periodo, upside/downside
+  capture, t-stat contra random-20 por régimen y contribución de cada régimen
+  al CAGR total.
+- **`docs/vi_as_personal_tool.md`**: decisión estratégica basada en los datos.
+  VI queda como herramienta personal y se congela en v0.42.0.
+
+### Findings (2009-2024, gross returns)
+- **0/7 metodologías baten a random-20 con p<0.05** (random-20: 13,3% ± 1,5%).
+- **Fisher no sobrevive a la extensión**: 20,2% en 2015-24 → 14,0% en 2009-24,
+  por debajo de SPY (14,2%). Su edge era específico del periodo.
+- **Graham no protege en correcciones**: 0/4 ventanas, 0,9% de CAGR y captura
+  de upside 0,07; se quedó en cash y se perdió los rebotes.
+- Buffett classic (13,2%), Lynch (12,0%) y Marks (9,0%) no se distinguen del
+  azar. Ninguna bate a QQQ (18,8%).
+
+### Notes
+- **2009-2024 no captura 2008**: XBRL empieza en junio de 2009. Los regímenes
+  de estrés son correcciones, no crashes sistémicos.
+- **Survivorship bias persiste**: delisted en señales, no en retornos.
+- **VI congelado**: no más sprints de metodologías. Próximo foco: EmigraFácil.
+
 ## [0.41.0] - 2026-12-10
 
 ### Added
