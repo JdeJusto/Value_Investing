@@ -365,3 +365,25 @@ def test_research_rejects_repositories_without_pit_support():
     )
     with pytest.raises(ValueError, match="Financial-DataBase 0.4.0"):
         service.run([], "fake", years=2, research_grade=True)
+
+
+def test_research_without_any_prices_returns_an_empty_result():
+    """Delisted samples have no Yahoo prices: skip, never crash on max()."""
+    service = MethodologyBacktestService(
+        repository=_PitRepo(),
+        price_service=_PitPrices({}),
+        methodology_registry=_Registry(),
+    )
+
+    result = service.run(
+        [],
+        "fake",
+        years=2,
+        research_grade=True,
+        today=date(2026, 11, 13),
+    )
+
+    assert result.years == ()
+    assert result.per_year == []
+    assert result.spy_returns == {}
+    assert result.survivorship_bias is True

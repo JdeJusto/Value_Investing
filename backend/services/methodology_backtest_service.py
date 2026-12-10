@@ -968,7 +968,10 @@ class MethodologyBacktestService:
         # SPY uses the same as-of boundaries as the portfolio so the market
         # benchmark covers the exact same holding windows.
         spy_returns: dict[int, float] = {}
-        for spy_year in [*sorted(raw_by_year), max(raw_by_year) + 1]:
+        # A sample with no prices at all (delisted issuers) yields no years;
+        # guard the SPY boundary instead of calling max() on an empty set.
+        spy_years = [*sorted(raw_by_year), max(raw_by_year) + 1] if raw_by_year else []
+        for spy_year in spy_years:
             price = self._pit_price("SPY", date(spy_year, 12, 31) + timedelta(days=lag))
             if price is not None:
                 spy_returns[spy_year] = float(price)
